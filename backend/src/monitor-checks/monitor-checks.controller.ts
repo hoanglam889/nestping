@@ -13,7 +13,7 @@ export class MonitorChecksController {
 
   @Get()
   findAll(@Query('monitorId') monitorId?: string) {
-    return this.monitorChecksService.findAll();
+    return this.monitorChecksService.findAll(monitorId);
   }
 
   @Get(':id')

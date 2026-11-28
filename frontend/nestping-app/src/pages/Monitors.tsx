@@ -34,8 +34,8 @@ export function MonitorsPage() {
           url: item.url,
           // Chuyển đổi trạng thái từ Backend sang UI
           status: statusMap[item.status] ?? 'operational',
-          responseTime: 120, // Số ms mặc định
-          uptime: 99.9,      // Uptime mặc định
+          responseTime: item.responseTime || 0,
+          uptime: item.uptime,
           checkInterval: item.checkInterval || 60,
           lastChecked: item.lastCheckedAt || new Date().toISOString(),
           createdAt: item.createdAt || new Date().toISOString(),

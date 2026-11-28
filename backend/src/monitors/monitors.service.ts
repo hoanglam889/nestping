@@ -4,13 +4,42 @@ import { UpdateMonitorDto } from './dto/update-monitor.dto';
 import { Monitors } from '../entities/entities/Monitors';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { MonitorChecks } from '../entities/entities/MonitorChecks';
 
 @Injectable()
 export class MonitorsService {
   constructor(
     @InjectRepository(Monitors)
     private readonly monitorRepo: Repository<Monitors>,
-  ) {}  
+    //Thêm để lấy Monitor_checks dùng
+    @InjectRepository(MonitorChecks)
+    private readonly monitorCheckRepo: Repository<MonitorChecks>,
+  ) {} 
+
+  //Hàm kẹp thêm Uptime và Response(lấy từ monitor_check mới nhất)
+    private async getMonitorStats(monitorId: string) {
+    // 1. Lấy lần check gần đây nhất để lấy responseTime
+    const latestCheck = await this.monitorCheckRepo.findOne({
+      where: { monitorId },
+      order: { checkedAt: 'DESC' },
+    });
+
+    // 2. Đếm tổng số lần check và số lần SUCCESS
+    const totalChecks = await this.monitorCheckRepo.count({ where: { monitorId } });
+    const successChecks = await this.monitorCheckRepo.count({
+      where: { monitorId, status: 'SUCCESS' },
+    });
+
+    // Nếu chưa check lần nào thì mặc định 100%, ngược lại tính theo công thức lấy số lần thành công trên tổng số lần check nhân cho %
+    const uptime = totalChecks > 0 
+      ? Number(((successChecks / totalChecks) * 100).toFixed(2)) 
+      : 100;
+
+    return {
+      responseTime: latestCheck?.responseTimeMs || 0,
+      uptime,
+    };
+  }
 
 //Hàm thêm mới Monitor
   async create(createMonitorDto: CreateMonitorDto) { 
@@ -19,11 +48,29 @@ export class MonitorsService {
    }
 //Hàm GET Monitor
   async findAll() {
-    return await this.monitorRepo.find();
+    const monitors = await this.monitorRepo.find();
+// Map qua từng monitor để gắn thêm uptime và responseTime
+    const result = await Promise.all(monitors.map(async (monitor) => {
+        //Gọi hàm lấy Uptime và Response từ monitor_checks
+        const stats = await this.getMonitorStats(monitor.id);
+        return {
+          ...monitor,
+          ...stats, // Gắn responseTime và uptime vào object
+        };
+      }))
+    return result;
   }
 
-  findOne(id: string) {
-    return this.monitorRepo.findOneBy({id});
+  async findOne(id: string) {
+    const monitor = await this.monitorRepo.findOneBy({id});
+    if (!monitor) {
+      throw new NotFoundException(`Không tìm thấy Monitor với ID: ${id}`);
+    }
+    const stats = await this.getMonitorStats(monitor.id);
+    return {
+      ...monitor,
+      ...stats,
+    };
   }
 
 //Hàm PATCH cho monitor

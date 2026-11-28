@@ -5,6 +5,7 @@ import { UpdateIncidentDto } from './dto/update-incident.dto';
 @Injectable()
 export class IncidentsService {
   create(createIncidentDto: CreateIncidentDto) {
+    
     return 'This action adds a new incident';
   }
 

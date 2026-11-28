@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, data } from 'react-router-dom';
 import { 
   ArrowLeft, ExternalLink, Pause, Play, RefreshCw, Pencil, 
   CheckCircle, XCircle, Activity 
@@ -23,8 +23,13 @@ import {
   formatTimestamp, formatCheckInterval, cn 
 } from '@/lib/utils';
 import type { Monitor } from '@/types';
+import { getChecksByMonitorId } from '@/services/monitorCheckService';
+import { useEffect } from "react";
+import { getMonitorById } from '@/services/monitorService';
 
 export function MonitorDetailPage() {
+
+  
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -32,8 +37,35 @@ export function MonitorDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [checking, setChecking] = useState(false);
 
-  const monitor = monitors.find(m => m.id === id);
 
+  //state lưu dữ liệu của chi tiết monitor
+  const [monitor, setMonitor] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  //Lấy dữ liệu monitor_checks
+  const [checks, setChecks] = useState<any[]>([]);
+
+  useEffect(() => {
+       if (!id) return;
+
+    setLoading(true);
+
+    // Dùng Promise.all để chờ cả monitor và checks tải xong thì mới tắt Loading:
+    Promise.all([
+      getMonitorById(id).then((data) => setMonitor(data)),
+      getChecksByMonitorId(id).then((data) => setChecks(data)),
+    ])
+      .catch((err) => {
+        console.error('Lỗi khi tải dữ liệu trang chi tiết:', err);
+      })
+      .finally(() => {
+        // 👇 TẮT LOADING sau khi tải xong
+        setLoading(false);
+      });
+  }, [id]);
+  if (loading) {
+  return <PageContainer><div>Loading...</div></PageContainer>;
+}
+//nếu load được dữ liệu lên state monitor
   if (!monitor) {
     return (
       <PageContainer>
@@ -50,8 +82,39 @@ export function MonitorDetailPage() {
   }
 
   const monitorIncidents = incidents.filter(i => i.monitorId === id);
-  const monitorChecks = checkResults.filter(c => c.monitorId === id).slice(0, 10);
-  const chartData = responseTimeData[id!] || responseTimeData['mon-1'];
+  const monitorChecks = checks.slice(0, 10).map((check: any) => ({
+    id: String(check.id),
+    monitorId: String(check.monitorId),
+    checkedAt: check.checkedAt,
+    status: check.status,
+    statusCode: check.httpStatusCode,
+    responseTime: check.responseTimeMs || 0,
+    errorType: check.errorType,
+    errorMessage: check.errorMessage,
+
+  }));
+  // Chuyển đổi dữ liệu checks từ Backend thành tọa độ điểm vẽ biểu đồ (Response Time Chart)
+  // Dùng [...checks].reverse() để đảo ngược thứ tự: vẽ từ các mốc thời gian cũ đến mới (từ trái qua phải)
+  const realChartPoints = [...checks].reverse().map((c: any) => {
+    const d = new Date(c.checkedAt);
+    // Format thời gian thành dạng HH:mm để hiển thị trên trục hoành (X-Axis)
+    const timeLabel = d.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return {
+      time: timeLabel,
+      responseTime: c.responseTimeMs || 0, // Thời gian phản hồi (ms)
+    };
+  });
+
+  // Đóng gói dữ liệu vào cấu trúc mà component ResponseTimeChart yêu cầu ('24h', '7d', '30d')
+  const chartData = {
+    '24h': realChartPoints.length > 0 ? realChartPoints : [{ time: 'Now', responseTime: 0 }],
+    '7d': realChartPoints.length > 0 ? realChartPoints : [{ time: 'Now', responseTime: 0 }],
+    '30d': realChartPoints.length > 0 ? realChartPoints : [{ time: 'Now', responseTime: 0 }],
+  };
   const history = uptimeHistory[id!] || uptimeHistory['mon-1'];
 
   const handleSave = (updated: Monitor) => {
@@ -87,7 +150,7 @@ export function MonitorDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-start gap-4 justify-between">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-semibold text-text">{monitor.name}</h1>
+              <h1 className="text-lg font-semibold text-text">{monitor.name} </h1>
               <StatusBadge status={monitor.status} />
             </div>
             <a
@@ -161,7 +224,7 @@ export function MonitorDetailPage() {
         <div className="bg-card border border-border rounded-lg p-4">
           <p className="text-[10px] text-muted uppercase tracking-wider mb-2">Total Incidents</p>
           <p className="text-2xl font-semibold tabular text-text">{monitorIncidents.length}</p>
-          <p className="text-[10px] text-muted mt-1">Past 90 days</p>
+          <p className="text-[10px] text-muted mt-1">Past 30 days</p>
         </div>
         <div className="bg-card border border-border rounded-lg p-4">
           <p className="text-[10px] text-muted uppercase tracking-wider mb-2">Active Incidents</p>
@@ -180,17 +243,17 @@ export function MonitorDetailPage() {
       </div>
 
       {/* Uptime History Bar */}
-      <div className="bg-card border border-border rounded-lg p-4 mb-5">
+      {/* <div className="bg-card border border-border rounded-lg p-4 mb-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-sm font-medium text-text">Uptime History (Last 90 Days)</h3>
+            <h3 className="text-sm font-medium text-text">Uptime History (Last 30 Days)</h3>
             <p className="text-xs text-muted mt-0.5">Continuous health bars representing 24-hour periods</p>
           </div>
           <span className="text-xs font-semibold tabular text-success">
             {formatUptime(monitor.uptime)} uptime
           </span>
         </div>
-        <UptimeBar periods={history} bars={90} />
+        <UptimeBar periods={history} bars={30} />
         <div className="flex items-center gap-5 mt-4 pt-3 border-t border-border">
           <div className="flex items-center gap-1.5">
             <div className="h-2 w-2 rounded-sm bg-success" />
@@ -205,7 +268,7 @@ export function MonitorDetailPage() {
             <span className="text-xs text-muted">Down</span>
           </div>
         </div>
-      </div>
+      </div> */}
 
       {/* Recent Checks & Incident History */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -237,7 +300,7 @@ export function MonitorDetailPage() {
                     <tr key={check.id} className="hover:bg-background/40 transition-colors">
                       <td className="px-4 py-2.5 text-xs text-muted tabular">{formatRelativeTime(check.checkedAt)}</td>
                       <td className="px-4 py-2.5">
-                        {check.success ? (
+                        {check.status === 'SUCCESS' ? (
                           <div className="flex items-center gap-1.5 text-xs text-success">
                             <CheckCircle className="h-3.5 w-3.5" /> OK
                           </div>
@@ -249,7 +312,7 @@ export function MonitorDetailPage() {
                       </td>
                       <td className="px-4 py-2.5 text-xs tabular font-mono text-text">
                         {check.statusCode ? (
-                          <span className={check.statusCode >= 200 && check.statusCode < 300 ? 'text-success' : 'text-danger'}>
+                          <span className={check.statusCode >= 200 && check.statusCode < 400 ? 'text-success' : 'text-danger'}>
                             {check.statusCode}
                           </span>
                         ) : '—'}
