@@ -1,12 +1,38 @@
 import { Injectable } from '@nestjs/common';
 import { CreateIncidentDto } from './dto/create-incident.dto';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Monitors } from '../entities/entities/Monitors';
+import { MonitorChecks } from '../entities/entities/MonitorChecks';
+import { Repository } from 'typeorm';
+import { Incidents } from '../entities/entities/Incidents';
 
 @Injectable()
 export class IncidentsService {
-  create(createIncidentDto: CreateIncidentDto) {
-    
-    return 'This action adds a new incident';
+
+  constructor(
+        @InjectRepository(MonitorChecks)
+        private readonly monitor_checkRepo: Repository<MonitorChecks>,
+  
+        @InjectRepository(Monitors)
+        private readonly monitorRepo: Repository<Monitors>,
+  
+        @InjectRepository( Incidents)
+        private readonly incidentRepo: Repository<Incidents>,
+      ) {}  
+
+    async create(data: {
+    monitorId: string;
+    title: string;
+    cause: string;
+    status: 'OPEN';
+    startedAt: Date;
+    detectedAt: Date;
+    createdAt: Date;
+  }) {
+    const newIncident = this.incidentRepo.create(data);
+
+    return await this.incidentRepo.save(newIncident);
   }
 
   findAll() {

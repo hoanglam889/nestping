@@ -5,6 +5,7 @@ import { Monitors } from '../entities/entities/Monitors';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MonitorChecks } from '../entities/entities/MonitorChecks';
+import { Incidents } from '../entities/entities/Incidents';
 
 @Injectable()
 export class MonitorsService {
@@ -14,6 +15,9 @@ export class MonitorsService {
     //Thêm để lấy Monitor_checks dùng
     @InjectRepository(MonitorChecks)
     private readonly monitorCheckRepo: Repository<MonitorChecks>,
+
+    @InjectRepository(Incidents)
+    private readonly incidentRepo: Repository<Incidents>,
   ) {} 
 
   //Hàm kẹp thêm Uptime và Response(lấy từ monitor_check mới nhất)
@@ -114,17 +118,64 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
   const monitor = await this.monitorRepo.findOneBy({id});
   if (!monitor) return null;
 
+  //
   if(status === 'SUCCESS') {
     //ép monitor.consecutiveSuccesses về int rồi + 1
       monitor.consecutiveSuccesses = (Number(monitor.consecutiveSuccesses) || 0) + 1;
       //thành công rồi thì ngắt chuỗi thất bại
       monitor.consecutiveFailures = 0;
       monitor.status = 'UP';
-  } else {
-      monitor.consecutiveFailures = (Number(monitor.consecutiveFailures) || 0) + 1;
+
+      if(monitor.consecutiveSuccesses >= 2) {
+      //tìm lại Incident lỗi coi có thằng nào đang lỗi không
+      const activeIncident = await this.incidentRepo.findOne({
+        where: { monitorId: monitor.id, status: 'OPEN' },
+      });
+
+      if (activeIncident) {
+        const resolvedAt = new Date();
+        const durationSeconds = Math.round(
+          //thời gian lỗi là lấy từ hiện hành trừ đi lúc bắt đầu xác nhận bị lỗi
+          (resolvedAt.getTime() - new Date(activeIncident.startedAt).getTime()) / 1000
+        );
+
+        //Gỡ lỗi cho Incident
+        activeIncident.status = 'RESOLVED';
+        activeIncident.resolvedAt = resolvedAt;
+        activeIncident.durationSeconds = durationSeconds;
+        updateAt: new Date();
+        await this.incidentRepo.save(activeIncident);
+        console.log(`[INCIDENT RESOLVED] Monitor ${monitor.name} đã hồi phục sau ${durationSeconds}s!`);
+    }
+ }
+ } else {
+      const newFailures = (Number(monitor.consecutiveFailures) || 0) + 1;
+      monitor.consecutiveFailures = newFailures;
       monitor.consecutiveSuccesses = 0;
       monitor.status = 'DOWN';
+
+       // ─── TẠO INCIDENT KHI FAIL LIÊN TIẾP >= 3 LẦN ──────────────
+      if (newFailures >= 3) {
+        // Kiểm tra xem đã có incident nào đang OPEN chưa (tránh tạo trùng)
+        const existingIncident = await this.incidentRepo.findOne({
+          where: { monitorId: monitor.id, status: 'OPEN' },
+        });
+
+        if (!existingIncident) {
+          const now = new Date();
+          const newIncident = this.incidentRepo.create({
+            monitorId: monitor.id,
+            title: `Downtime detected for ${monitor.name}`,
+            cause: 'Consecutive check failures (>= 3 times)',
+            status: 'OPEN',
+            startedAt: now,
+            detectedAt: now,
+            createdAt: now,
+          });
+        await this.incidentRepo.save(newIncident);
+      }
     }
+  }
     monitor.lastCheckedAt = new Date();
     monitor.nextCheckAt = new Date(
       Date.now() + (monitor.checkInterval ?? 60) * 1000

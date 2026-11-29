@@ -8,9 +8,17 @@ export class IncidentsController {
   constructor(private readonly incidentsService: IncidentsService) {}
 
   @Post()
-  create(@Body() createIncidentDto: CreateIncidentDto) {
-    return this.incidentsService.create(createIncidentDto);
-  }
+create(@Body() data: {
+  monitorId: string;
+  title: string;
+  cause: string;
+  status: 'OPEN';
+  startedAt: Date;
+  detectedAt: Date;
+  createdAt: Date;
+}) {
+  return this.incidentsService.create(data);
+}
 
   @Get()
   findAll() {

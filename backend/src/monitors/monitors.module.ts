@@ -5,9 +5,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Monitors } from '../entities/entities/Monitors';
 import { ConfigModule } from '@nestjs/config';
 import { MonitorChecks } from '../entities/entities/MonitorChecks';
+import { Incidents } from '../entities/entities/Incidents';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Monitors, MonitorChecks])],
+  imports: [TypeOrmModule.forFeature([Monitors, MonitorChecks, Incidents])],
   controllers: [MonitorsController],
   providers: [MonitorsService],
   exports: [MonitorsService],
