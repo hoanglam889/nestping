@@ -10,6 +10,7 @@ import { IncidentsPage } from '@/pages/Incidents';
 import { AnalyticsPage } from '@/pages/Analytics';
 import { SettingsPage } from '@/pages/Settings';
 import { StatusPagesPage } from '@/pages/StatusPages';
+import { LoginPage } from '@/pages/Login';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +28,7 @@ export function App() {
         <MonitoringProvider>
           <BrowserRouter>
             <Routes>
+              <Route path="/login" element={<LoginPage />} />
               <Route element={<AppLayout />}>
                 <Route path="/" element={<OverviewPage />} />
                 <Route path="/monitors" element={<MonitorsPage />} />

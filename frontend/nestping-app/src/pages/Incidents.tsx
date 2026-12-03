@@ -181,8 +181,8 @@ function IncidentDetailView({
           </div>
         </div>
 
-        {/* Incident Timeline */}
-        // Hiển thị lịch sử các sự kiện xảy ra trong incident
+        
+        {/* // Hiển thị lịch sử các sự kiện xảy ra trong incident  */}
         <div className="p-5">
           <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-5">Incident Timeline</h3>
           <div className="relative pl-2">

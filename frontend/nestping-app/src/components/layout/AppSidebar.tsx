@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Activity, AlertTriangle, BarChart3,
-  Globe, Settings, ChevronLeft, ChevronRight, User, Menu, X
+  LayoutDashboard, Activity, AlertTriangle,
+  Settings, ChevronLeft, ChevronRight, User, Menu, X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NestPingLogo } from '@/components/brand/NestPingLogo';
 
 interface NavItem {
   label: string;
@@ -17,32 +18,9 @@ const navItems: NavItem[] = [
   { label: 'Overview', to: '/', icon: LayoutDashboard },
   { label: 'Monitors', to: '/monitors', icon: Activity },
   { label: 'Incidents', to: '/incidents', icon: AlertTriangle },
-  { label: 'Analytics', to: '/analytics', icon: BarChart3 },
-  { label: 'Status Pages', to: '/status-pages', icon: Globe, comingSoon: true },
+  // { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+  // { label: 'Status Pages', to: '/status-pages', icon: Globe, comingSoon: true },
 ];
-
-function NestPingLogo({ collapsed }: { collapsed: boolean }) {
-  return (
-    <div className={cn('flex items-center gap-2.5 px-3 py-3 select-none', collapsed && 'justify-center')}>
-      {/* Logo mark — a stylized radar/ping wave */}
-      <div className="relative flex-shrink-0 h-7 w-7">
-        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-7 w-7">
-          <circle cx="14" cy="14" r="2.5" fill="#22D3EE"/>
-          <circle cx="14" cy="14" r="6" stroke="#22D3EE" strokeWidth="1.5" strokeDasharray="3 2" opacity="0.6"/>
-          <circle cx="14" cy="14" r="10" stroke="#22D3EE" strokeWidth="1" strokeDasharray="2 3" opacity="0.3"/>
-          <path d="M14 4 L14 7" stroke="#22D3EE" strokeWidth="1.5" strokeLinecap="round" opacity="0.8"/>
-          <path d="M24 14 L21 14" stroke="#22D3EE" strokeWidth="1.5" strokeLinecap="round" opacity="0.8"/>
-        </svg>
-      </div>
-      {!collapsed && (
-        <div>
-          <span className="text-sm font-semibold text-text tracking-tight">NestPing</span>
-          <span className="block text-[10px] text-muted tracking-widest uppercase leading-none mt-0.5">Monitor</span>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function NavItemComponent({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const location = useLocation();
@@ -112,7 +90,7 @@ export function AppSidebar({ mobileOpen, onMobileClose }: AppSidebarProps) {
       )}>
         {/* Logo */}
         <div className="border-b border-border">
-          <NestPingLogo collapsed={collapsed} />
+          <NestPingLogo collapsed={collapsed} className="px-3 py-3" />
         </div>
 
         {/* Mobile close */}
