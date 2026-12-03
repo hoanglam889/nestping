@@ -46,10 +46,15 @@ export class MonitorsService {
   }
 
 //Hàm thêm mới Monitor
-  async create(createMonitorDto: CreateMonitorDto) { 
-    const newMonitor = this.monitorRepo.create(createMonitorDto);
-     return await this.monitorRepo.save(newMonitor);
-   }
+  async create(createMonitorDto: CreateMonitorDto) {
+    const now = new Date();
+    const newMonitor = this.monitorRepo.create({
+      ...createMonitorDto,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return await this.monitorRepo.save(newMonitor);
+  }
 //Hàm GET Monitor
   async findAll() {
     const monitors = await this.monitorRepo.find();
@@ -87,6 +92,7 @@ export class MonitorsService {
       throw new BadRequestException (`Không được phép thay đổi id của tài khoản người dùng`);
     }
     Object.assign(exitstingMonitor, updateMonitorDto);
+    exitstingMonitor.updatedAt = new Date();
 
     return await this.monitorRepo.save(exitstingMonitor);
   }
@@ -108,6 +114,7 @@ async togglePause(id: string) {
 
   // Nếu đang PAUSED thì resume về UP, ngược lại thì PAUSE
   monitor.status = monitor.status === 'PAUSED' ? 'UP' : 'PAUSED';
+  monitor.updatedAt = new Date();
 
   return await this.monitorRepo.save(monitor);
 }
@@ -124,7 +131,10 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
       monitor.consecutiveSuccesses = (Number(monitor.consecutiveSuccesses) || 0) + 1;
       //thành công rồi thì ngắt chuỗi thất bại
       monitor.consecutiveFailures = 0;
-      monitor.status = 'UP';
+      // Chỉ chuyển từ DOWN về UP khi thành công liên tiếp >= 2 lần (đồng bộ với lúc RESOLVED Incident)
+      if (monitor.status !== 'DOWN' || monitor.consecutiveSuccesses >= 2) {
+        monitor.status = 'UP';
+      }
 
       if(monitor.consecutiveSuccesses >= 2) {
       //tìm lại Incident lỗi coi có thằng nào đang lỗi không
@@ -143,7 +153,7 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
         activeIncident.status = 'RESOLVED';
         activeIncident.resolvedAt = resolvedAt;
         activeIncident.durationSeconds = durationSeconds;
-        updateAt: new Date();
+        activeIncident.updatedAt = resolvedAt;
         await this.incidentRepo.save(activeIncident);
         console.log(`[INCIDENT RESOLVED] Monitor ${monitor.name} đã hồi phục sau ${durationSeconds}s!`);
     }
@@ -152,35 +162,111 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
       const newFailures = (Number(monitor.consecutiveFailures) || 0) + 1;
       monitor.consecutiveFailures = newFailures;
       monitor.consecutiveSuccesses = 0;
-      monitor.status = 'DOWN';
 
-       // ─── TẠO INCIDENT KHI FAIL LIÊN TIẾP >= 3 LẦN ──────────────
+       // ─── CHUYỂN DOWN & TẠO INCIDENT KHI FAIL LIÊN TIẾP >= 3 LẦN ──────────────
       if (newFailures >= 3) {
+        monitor.status = 'DOWN';
         // Kiểm tra xem đã có incident nào đang OPEN chưa (tránh tạo trùng)
         const existingIncident = await this.incidentRepo.findOne({
           where: { monitorId: monitor.id, status: 'OPEN' },
         });
 
+        //tìm monitor_check mới nhất để gắn mã lỗi cho incident
+        const lastMonitorCheck = await this.monitorCheckRepo.findOne({
+          where: {monitorId: monitor.id},
+          order: {
+            checkedAt: 'DESC',
+          },
+        })
+
         if (!existingIncident) {
           const now = new Date();
+          const errorInfo = this.classifyIncidentError(lastMonitorCheck);
           const newIncident = this.incidentRepo.create({
             monitorId: monitor.id,
             title: `Downtime detected for ${monitor.name}`,
-            cause: 'Consecutive check failures (>= 3 times)',
+            cause: `${errorInfo.group}: ${errorInfo.cause}`,
             status: 'OPEN',
             startedAt: now,
             detectedAt: now,
             createdAt: now,
           });
-        await this.incidentRepo.save(newIncident);
-      }
-    }
+          await this.incidentRepo.save(newIncident);
+        }
   }
-    monitor.lastCheckedAt = new Date();
+        //
+  }
+    const now = new Date();
+    monitor.lastCheckedAt = now;
     monitor.nextCheckAt = new Date(
-      Date.now() + (monitor.checkInterval ?? 60) * 1000
+      now.getTime() + (monitor.checkInterval ?? 60) * 1000
     );
+    monitor.updatedAt = now;
 
     return await this.monitorRepo.save(monitor);
 }
+
+  /**
+   * Phân loại mã lỗi từ lần kiểm tra gần nhất theo nhóm để gán nguyên nhân cho Incident.
+   */
+  private classifyIncidentError(check: MonitorChecks | null): {
+    group: string;
+    cause: string;
+  } {
+    const code = check?.httpStatusCode ?? check?.errorType;
+    if (code == null) {
+      return {
+        group: 'UNKNOWN_ERROR',
+        cause: 'Consecutive check failures (>= 3 times)',
+      };
+    }
+
+    const key = String(code).toUpperCase();
+
+    switch (key) {
+      case '400':
+      case '404':
+        return { group: 'CLIENT_ERROR', cause: `HTTP ${key}` };
+
+      case '401':
+      case '403':
+        return {
+          group: 'AUTH_ERROR',
+          cause: `HTTP ${key} (Chưa hỗ trợ - Cần cấu hình Authentication)`,
+        };
+
+      case '429':
+        return { group: 'RATE_LIMIT', cause: 'HTTP 429 Too Many Requests' };
+
+      case '500':
+      case '501':
+      case '502':
+      case '503':
+      case '504':
+        return { group: 'SERVER_ERROR', cause: `HTTP ${key}` };
+
+      case '408':
+      case 'ETIMEDOUT':
+      case 'ECONNABORTED':
+        return {
+          group: 'TIMEOUT',
+          cause: key === '408' ? 'HTTP 408 Request Timeout' : key,
+        };
+
+      case 'ECONNREFUSED':
+      case 'ECONNRESET':
+      case 'ENOTFOUND':
+      case 'EAI_AGAIN':
+        return { group: 'NETWORK_ERROR', cause: key };
+
+      case 'CERT_HAS_EXPIRED':
+      case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+      case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+      case 'ERR_TLS_CERT_ALTNAME_INVALID':
+        return { group: 'SSL_ERROR', cause: key };
+
+      default:
+        return { group: 'UNKNOWN_ERROR', cause: String(code) };
+    }
+  }
 }

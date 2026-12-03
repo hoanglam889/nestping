@@ -14,7 +14,10 @@ export class CreateMonitorDto {
   @IsNotEmpty({ message: 'Tên monitor không được để trống' })
   name: string;
 
-  @IsUrl({}, { message: 'URL theo dõi không đúng định dạng (phải có http:// hoặc https://)' })
+  @IsUrl(
+    { require_tld: false, protocols: ['http', 'https'], require_protocol: true },
+    { message: 'URL theo dõi không đúng định dạng (phải có http:// hoặc https://)' },
+  )
   @IsNotEmpty({ message: 'URL không được để trống' })
   url: string;
 

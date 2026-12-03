@@ -23,9 +23,31 @@ import {
   formatTimestamp, formatCheckInterval, cn 
 } from '@/lib/utils';
 import type { Monitor } from '@/types';
-import { getChecksByMonitorId } from '@/services/monitorCheckService';
+import { getChecksByMonitorId, createMonitorCheck } from '@/services/monitorCheckService';
+import { getIncidentsByMonitorId } from '@/services/incidentService';
 import { useEffect } from "react";
 import { getMonitorById } from '@/services/monitorService';
+
+// Chuẩn hóa dữ liệu Incident từ Backend sang định dạng UI
+function normalizeIncident(item: any): any {
+  const status = item.status === 'OPEN' || item.status === 'active' ? 'active' : 'resolved';
+  const startedAt = item.startedAt || new Date().toISOString();
+  const resolvedAt = item.resolvedAt ?? undefined;
+  const duration =
+    item.duration ??
+    (item.durationSeconds != null ? Math.max(1, Math.round(item.durationSeconds / 60)) : undefined);
+
+  return {
+    id: String(item.id),
+    monitorId: String(item.monitorId),
+    monitorName: item.monitorName ?? item.monitor?.name ?? `Monitor #${item.monitorId}`,
+    title: item.title || 'Downtime detected',
+    status,
+    startedAt,
+    resolvedAt,
+    duration,
+  };
+}
 
 export function MonitorDetailPage() {
 
@@ -33,7 +55,7 @@ export function MonitorDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { monitors, incidents, updateMonitor, togglePauseMonitor, triggerManualCheck } = useMonitoring();
+  const { monitors, updateMonitor, togglePauseMonitor, triggerManualCheck } = useMonitoring();
   const [editOpen, setEditOpen] = useState(false);
   const [checking, setChecking] = useState(false);
 
@@ -43,17 +65,30 @@ export function MonitorDetailPage() {
   const [loading, setLoading] = useState(true);
   //Lấy dữ liệu monitor_checks
   const [checks, setChecks] = useState<any[]>([]);
+  //Lấy dữ liệu incidents của monitor này từ Backend
+  const [monitorIncidents, setMonitorIncidents] = useState<any[]>([]);
+
+  const fetchMonitorDetail = async (monitorId: string) => {
+    const [monitorData, checksData, incidentsData] = await Promise.all([
+      getMonitorById(monitorId),
+      getChecksByMonitorId(monitorId),
+      getIncidentsByMonitorId(monitorId),
+    ]);
+
+    setMonitor({
+      ...monitorData,
+      lastChecked: monitorData.lastCheckedAt || monitorData.lastChecked || new Date().toISOString(),
+      createdAt: monitorData.createdAt || new Date().toISOString(),
+    });
+    setChecks(checksData);
+    setMonitorIncidents(Array.isArray(incidentsData) ? incidentsData.map(normalizeIncident) : []);
+  };
 
   useEffect(() => {
-       if (!id) return;
+    if (!id) return;
 
     setLoading(true);
-
-    // Dùng Promise.all để chờ cả monitor và checks tải xong thì mới tắt Loading:
-    Promise.all([
-      getMonitorById(id).then((data) => setMonitor(data)),
-      getChecksByMonitorId(id).then((data) => setChecks(data)),
-    ])
+    fetchMonitorDetail(id)
       .catch((err) => {
         console.error('Lỗi khi tải dữ liệu trang chi tiết:', err);
       })
@@ -81,7 +116,6 @@ export function MonitorDetailPage() {
     );
   }
 
-  const monitorIncidents = incidents.filter(i => i.monitorId === id);
   const monitorChecks = checks.slice(0, 10).map((check: any) => ({
     id: String(check.id),
     monitorId: String(check.monitorId),
@@ -129,11 +163,21 @@ export function MonitorDetailPage() {
   };
 
   const handleManualCheck = async () => {
+    if (!id) return;
     setChecking(true);
-    await new Promise(r => setTimeout(r, 900));
-    triggerManualCheck(monitor.id);
-    setChecking(false);
-    toast(`Checked ${monitor.name}. Response received in ${monitor.responseTime || 204}ms.`, 'success');
+    try {
+      const result = await createMonitorCheck(id);
+      await fetchMonitorDetail(id);
+      toast(
+        `Checked ${monitor.name}. Response received in ${result?.responseTimeMs ?? 0}ms.`,
+        result?.status === 'SUCCESS' ? 'success' : 'error',
+      );
+    } catch (error) {
+      console.error('Lỗi khi check monitor:', error);
+      toast('Không thể thực hiện Check Now. Vui lòng thử lại!', 'error');
+    } finally {
+      setChecking(false);
+    }
   };
 
   return (

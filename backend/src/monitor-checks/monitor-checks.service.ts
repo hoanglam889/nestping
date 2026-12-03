@@ -56,11 +56,24 @@ export class MonitorChecksService {
         }
       }
       catch (error) {
+        const isAxiosErr = axios.isAxiosError(error);
+        // Ưu tiên lấy mã lỗi hệ thống/Axios (ETIMEDOUT, ECONNREFUSED, CERT_HAS_EXPIRED...)
+        const errorCode =
+          isAxiosErr && error.code
+            ? error.code
+            : error instanceof Error &&
+                'code' in error &&
+                typeof (error as NodeJS.ErrnoException).code === 'string'
+              ? (error as NodeJS.ErrnoException).code!
+              : 'REQUEST_ERROR';
+
         return {
           status: 'FAILURE' as const,
-          httpStatusCode: null,
+          // Lấy HTTP status nếu có response dù Axios ném lỗi; lỗi mạng/DNS/SSL sẽ là null
+          httpStatusCode: isAxiosErr ? (error.response?.status ?? null) : null,
           responseTimeMs: Date.now() - startTime,
-          errorType: 'REQUEST_ERROR',
+          // Lưu mã lỗi vào errorType để hàm classifyIncidentError phân loại đúng nhóm
+          errorType: errorCode,
           errorMessage: error instanceof Error ? error.message : 'Unknown error',
         };
       }
@@ -76,18 +89,22 @@ export class MonitorChecksService {
           }
            const checkResult = await this.checkMonitor(monitor);
 
+           const now = new Date();
            const newMonitorCheck = this.monitor_checkRepo.create({
             monitorId: monitor.id,
-            checkedAt: new Date(),
+            checkedAt: now,
             status: checkResult.status,
             httpStatusCode: checkResult.httpStatusCode ?? null,
             responseTimeMs: checkResult.responseTimeMs ?? null,
             errorType: checkResult.errorType ?? null,
             errorMessage: checkResult.errorMessage ?? null,
+            createdAt: now,
           });
-          //Gọi updateStatusAfterCheck từ monitor.service
+          // Lưu monitor_check vào DB trước để updateStatusAfterCheck đọc được mã lỗi mới nhất
+          const savedMonitorCheck = await this.monitor_checkRepo.save(newMonitorCheck);
+          // Gọi updateStatusAfterCheck từ monitor.service
           await this.monitorsService.updateStatusAfterCheck(monitor.id, checkResult.status);
-    return await this.monitor_checkRepo.save(newMonitorCheck);
+    return savedMonitorCheck;
   }
 
   //Hàm tìm tất cả Monitor_check của 1 Monitor

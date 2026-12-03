@@ -27,7 +27,7 @@ create(@Body() data: {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.incidentsService.findOne(+id);
+    return this.incidentsService.findOne(id);
   }
 
   @Patch(':id')

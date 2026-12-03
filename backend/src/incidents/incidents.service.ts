@@ -36,11 +36,17 @@ export class IncidentsService {
   }
 
   findAll() {
-    return `This action returns all incidents`;
+    return this.incidentRepo.find({
+      order: { startedAt: 'DESC' },
+      relations: ['monitor'],
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} incident`;
+  findOne(id: string) {
+    return this.incidentRepo.findOne({
+      where: { id },
+      relations: ['monitor'],
+    });
   }
 
   update(id: number, updateIncidentDto: UpdateIncidentDto) {
