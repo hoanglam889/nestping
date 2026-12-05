@@ -12,6 +12,7 @@ import { AnalyticsPage } from '@/pages/Analytics';
 import { SettingsPage } from '@/pages/Settings';
 import { StatusPagesPage } from '@/pages/StatusPages';
 import { LoginPage } from '@/pages/Login';
+import { RegisterPage } from '@/pages/Register';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +31,7 @@ export function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
               <Route
                 element={
                   <RequireAuth>

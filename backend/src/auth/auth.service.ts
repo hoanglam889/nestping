@@ -1,8 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import type {
   AuthenticatedUser,
   JwtPayload,
@@ -84,6 +85,24 @@ export class AuthService {
         role,
       },
     };
+  }
+
+  /**
+   * Đăng ký user mới: kiểm tra mật khẩu khớp, tạo user (mật khẩu được hash trong UsersService).
+   * Trả về thông báo thành công để client hiển thị.
+   */
+  async register(registerDto: RegisterDto): Promise<{ message: string }> {
+    if (registerDto.password !== registerDto.confirmPassword) {
+      throw new BadRequestException('Mật khẩu xác nhận không khớp.');
+    }
+
+    await this.usersService.create({
+      name: registerDto.name,
+      email: registerDto.email,
+      password: registerDto.password,
+    });
+
+    return { message: 'Đăng ký thành công. Bạn có thể đăng nhập ngay bây giờ.' };
   }
 
   /** Thông tin user hiện tại lấy từ payload của JWT */

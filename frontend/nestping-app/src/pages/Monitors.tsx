@@ -11,13 +11,16 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import type { Monitor } from '@/types';
 import { getAllMonitors, createMonitor, deleteMonitor, updateMonitor, togglePauseMonitor } from '@/services/monitorService';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 const MAX_MONITORS = 5;
 
 export function MonitorsPage() {
   // State lưu danh sách monitors
   const [monitors, setMonitors] = useState<any[]>([]);
-  
+  // User đang đăng nhập (lấy userId thật thay vì hardcode "1")
+  const { user } = useAuthUser();
+
   // 1. Hàm tải dữ liệu từ MySQL Backend
   const loadData = () => {
     getAllMonitors()
@@ -61,7 +64,7 @@ export function MonitorsPage() {
       await createMonitor({
         name: newMonitor.name,
         url: newMonitor.url,
-        userId: "1", // Tạm thời gán user ID 1
+        userId: user?.id ?? "1", // Dùng userId của user đang đăng nhập
         checkInterval: Number(newMonitor.checkInterval) || 60,
         status: 'UP',
       });

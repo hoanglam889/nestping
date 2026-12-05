@@ -26,6 +26,21 @@ export const login = async (email: string, password: string): Promise<LoginRespo
   return response.data;
 };
 
+/** Gọi POST /auth/register */
+export const register = async (
+  name: string,
+  email: string,
+  password: string
+): Promise<{ message: string }> => {
+  const response = await apiClient.post<{ message: string }>('/auth/register', {
+    name,
+    email,
+    password,
+    confirmPassword: password,
+  });
+  return response.data;
+};
+
 /** Gọi GET /auth/me — lấy user hiện tại từ JWT */
 export const getCurrentUser = async (): Promise<AuthUser> => {
   const response = await apiClient.get<AuthUser>('/auth/me');

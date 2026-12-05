@@ -46,18 +46,19 @@ export class MonitorsService {
   }
 
 //Hàm thêm mới Monitor
-  async create(createMonitorDto: CreateMonitorDto) {
+  async create(createMonitorDto: CreateMonitorDto, userId: string) {
     const now = new Date();
     const newMonitor = this.monitorRepo.create({
       ...createMonitorDto,
+      userId,
       createdAt: now,
       updatedAt: now,
     });
     return await this.monitorRepo.save(newMonitor);
   }
 //Hàm GET Monitor
-  async findAll() {
-    const monitors = await this.monitorRepo.find();
+  async findAll(userId: string) {
+    const monitors = await this.monitorRepo.find({ where: { userId } });
 // Map qua từng monitor để gắn thêm uptime và responseTime
     const result = await Promise.all(monitors.map(async (monitor) => {
         //Gọi hàm lấy Uptime và Response từ monitor_checks
@@ -70,8 +71,8 @@ export class MonitorsService {
     return result;
   }
 
-  async findOne(id: string) {
-    const monitor = await this.monitorRepo.findOneBy({id});
+  async findOne(id: string, userId: string) {
+    const monitor = await this.monitorRepo.findOneBy({ id, userId });
     if (!monitor) {
       throw new NotFoundException(`Không tìm thấy Monitor với ID: ${id}`);
     }
@@ -83,8 +84,8 @@ export class MonitorsService {
   }
 
 //Hàm PATCH cho monitor
-  async update(id: string, updateMonitorDto: UpdateMonitorDto) {
-    const exitstingMonitor = await this.monitorRepo.findOneBy({id});
+  async update(id: string, updateMonitorDto: UpdateMonitorDto, userId: string) {
+    const exitstingMonitor = await this.monitorRepo.findOneBy({ id, userId });
     if(!exitstingMonitor) {
       throw new NotFoundException(`Không tìm thấy Monitor với ID: ${id}`); // Trả về HTTP 404
     }
@@ -97,8 +98,8 @@ export class MonitorsService {
     return await this.monitorRepo.save(exitstingMonitor);
   }
 
-  async remove(id: string) {
-  const monitor = await this.findOne(id);
+  async remove(id: string, userId: string) {
+  const monitor = await this.findOne(id, userId);
   if (!monitor) {
     throw new NotFoundException(`Không tìm thấy Monitor với ID: ${id}`);
   }
@@ -106,8 +107,8 @@ export class MonitorsService {
 }
 
 
-async togglePause(id: string) {
-  const monitor = await this.monitorRepo.findOneBy({ id });
+async togglePause(id: string, userId: string) {
+  const monitor = await this.monitorRepo.findOneBy({ id, userId });
   if (!monitor) {
     throw new NotFoundException(`Không tìm thấy Monitor với ID: ${id}`);
   }
