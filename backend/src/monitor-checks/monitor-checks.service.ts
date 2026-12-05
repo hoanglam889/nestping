@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateMonitorCheckDto } from './dto/create-monitor-check.dto';
 import { UpdateMonitorCheckDto } from './dto/update-monitor-check.dto';
 import { MonitorChecks } from '../entities/entities/MonitorChecks';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -122,7 +121,7 @@ export class MonitorChecksService {
   }
 
   //Hàm này chưa cần
-  update(id: number, updateMonitorCheckDto: UpdateMonitorCheckDto) {
+  update(id: number, _updateMonitorCheckDto: UpdateMonitorCheckDto) {
     return `This action updates a #${id} monitorCheck`;
   }
 

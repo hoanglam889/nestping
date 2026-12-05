@@ -4,7 +4,7 @@ import { UpdateNotificationLogDto } from './dto/update-notification-log.dto';
 
 @Injectable()
 export class NotificationLogsService {
-  create(createNotificationLogDto: CreateNotificationLogDto) {
+  create(_createNotificationLogDto: CreateNotificationLogDto) {
     return 'This action adds a new notificationLog';
   }
 
@@ -16,7 +16,7 @@ export class NotificationLogsService {
     return `This action returns a #${id} notificationLog`;
   }
 
-  update(id: number, updateNotificationLogDto: UpdateNotificationLogDto) {
+  update(id: number, _updateNotificationLogDto: UpdateNotificationLogDto) {
     return `This action updates a #${id} notificationLog`;
   }
 

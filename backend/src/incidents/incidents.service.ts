@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { CreateIncidentDto } from './dto/create-incident.dto';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Monitors } from '../entities/entities/Monitors';
@@ -49,7 +48,7 @@ export class IncidentsService {
     });
   }
 
-  update(id: number, updateIncidentDto: UpdateIncidentDto) {
+  update(id: number, _updateIncidentDto: UpdateIncidentDto) {
     return `This action updates a #${id} incident`;
   }
 

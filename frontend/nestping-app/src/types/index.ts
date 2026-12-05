@@ -90,6 +90,23 @@ export interface UserProfile {
   avatar?: string;
 }
 
+/** Thông tin user trả về từ API /auth/login và /auth/me */
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+/** Response của POST /auth/login */
+export interface LoginResponse {
+  accessToken: string;
+  tokenType: 'Bearer';
+  /** Thời hạn token (giây) */
+  expiresIn: number;
+  user: AuthUser;
+}
+
 export type SortDirection = 'asc' | 'desc';
 
 export interface SortState {

@@ -4,6 +4,10 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { Users } from '../entities/entities/Users';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+
+/** Số round của bcrypt khi hash mật khẩu */
+const BCRYPT_SALT_ROUNDS = 10;
 
 @Injectable()
 export class UsersService {
@@ -17,8 +21,17 @@ export class UsersService {
     if(existingUser) {
       throw new ConflictException('Email already exists');
     }
-    const newUser = this.userRepo.create(createUserDto);
-    return await this.userRepo.save(newUser);
+    // Mật khẩu luôn được lưu dưới dạng bcrypt hash, không lưu plaintext.
+    const newUser = this.userRepo.create({
+      name: createUserDto.name,
+      email: createUserDto.email,
+      password: await bcrypt.hash(createUserDto.password, BCRYPT_SALT_ROUNDS),
+    });
+    const savedUser = await this.userRepo.save(newUser);
+
+    // Không trả passwordHash về phía client.
+    const { password: _password, ...safeUser } = savedUser;
+    return safeUser;
   }
 
   findAll() {
@@ -27,6 +40,11 @@ export class UsersService {
 
   findOne(id: string) {
     return this.userRepo.findOneBy({ id });
+  }
+
+  /** Tìm user theo email — dùng cho login */
+  findByEmail(email: string) {
+    return this.userRepo.findOneBy({ email });
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {

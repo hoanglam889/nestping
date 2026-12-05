@@ -1,31 +1,24 @@
-import { useState } from 'react';
-import { useParams, Link, useNavigate, data } from 'react-router-dom';
-import { 
-  ArrowLeft, ExternalLink, Pause, Play, RefreshCw, Pencil, 
-  CheckCircle, XCircle, Activity 
+import { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft, ExternalLink, Pause, Play, RefreshCw, Pencil,
+  CheckCircle, XCircle, Activity
 } from 'lucide-react';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ResponseTimeChart } from '@/components/monitors/ResponseTimeChart';
-import { UptimeBar } from '@/components/monitors/UptimeBar';
 import { EditMonitorDialog } from '@/components/monitors/EditMonitorDialog';
 import { useToast } from '@/components/ui/Toast';
 import { useMonitoring } from '@/context/MonitoringContext';
-import { 
-  responseTimeData, 
-  checkResults, 
-  uptimeHistory 
-} from '@/data/mockData';
-import { 
-  formatResponseTime, formatRelativeTime, formatUptime, 
-  formatTimestamp, formatCheckInterval, cn 
+import {
+  formatResponseTime, formatRelativeTime, formatUptime,
+  formatTimestamp, formatCheckInterval, cn
 } from '@/lib/utils';
 import type { Monitor } from '@/types';
 import { getChecksByMonitorId, createMonitorCheck } from '@/services/monitorCheckService';
 import { getIncidentsByMonitorId } from '@/services/incidentService';
-import { useEffect } from "react";
 import { getMonitorById } from '@/services/monitorService';
 
 // Chuẩn hóa dữ liệu Incident từ Backend sang định dạng UI
@@ -55,7 +48,7 @@ export function MonitorDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { monitors, updateMonitor, togglePauseMonitor, triggerManualCheck } = useMonitoring();
+  const { updateMonitor, togglePauseMonitor } = useMonitoring();
   const [editOpen, setEditOpen] = useState(false);
   const [checking, setChecking] = useState(false);
 
@@ -149,8 +142,6 @@ export function MonitorDetailPage() {
     '7d': realChartPoints.length > 0 ? realChartPoints : [{ time: 'Now', responseTime: 0 }],
     '30d': realChartPoints.length > 0 ? realChartPoints : [{ time: 'Now', responseTime: 0 }],
   };
-  const history = uptimeHistory[id!] || uptimeHistory['mon-1'];
-
   const handleSave = (updated: Monitor) => {
     updateMonitor(updated);
     toast(`"${updated.name}" updated successfully.`, 'success');

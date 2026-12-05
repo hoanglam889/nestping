@@ -1,7 +1,9 @@
-import { Search, Bell, ChevronDown } from 'lucide-react';
+import { Search, Bell, LogOut } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MobileMenuButton } from './AppSidebar';
 import { cn } from '@/lib/utils';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 interface AppHeaderProps {
   onMobileMenuOpen: () => void;
@@ -10,6 +12,20 @@ interface AppHeaderProps {
 
 export function AppHeader({ onMobileMenuOpen, breadcrumb }: AppHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const navigate = useNavigate();
+  const { user, logout } = useAuthUser();
+
+  const initials = (user?.name ?? 'U')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="sticky top-0 z-30 h-12 flex items-center px-4 md:px-6 gap-3 bg-background border-b border-border">
@@ -63,12 +79,27 @@ export function AppHeader({ onMobileMenuOpen, breadcrumb }: AppHeaderProps) {
       </div>
 
       {/* User menu */}
-      <button className="flex items-center gap-1.5 h-7 pl-1 pr-2 rounded-md hover:bg-border/50 transition-colors" aria-label="User menu">
-        <div className="h-5 w-5 rounded-full bg-primary/20 flex items-center justify-center">
-          <span className="text-[9px] font-semibold text-primary">AC</span>
+      <div className="flex items-center gap-1">
+        <div className="hidden sm:flex flex-col items-end leading-tight mr-1">
+          <span className="text-xs font-medium text-text max-w-[140px] truncate">
+            {user?.name ?? 'Guest'}
+          </span>
+          <span className="text-[10px] text-muted max-w-[140px] truncate">
+            {user?.email ?? ''}
+          </span>
         </div>
-        <ChevronDown className="h-3 w-3 text-muted" />
-      </button>
+        <div className="h-5 w-5 rounded-full bg-primary/20 flex items-center justify-center">
+          <span className="text-[9px] font-semibold text-primary">{initials || 'U'}</span>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-danger hover:bg-danger/10 transition-colors"
+          aria-label="Sign out"
+          title="Sign out"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </header>
   );
 }

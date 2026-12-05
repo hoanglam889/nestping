@@ -8,6 +8,7 @@ import { NotificationChannelsModule } from './notification-channels/notification
 import { IncidentsModule } from './incidents/incidents.module';
 import { MonitorChecksModule } from './monitor-checks/monitor-checks.module';
 import { UsersModule } from './users/users.module';
+import { AuthModule } from './auth/auth.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -18,6 +19,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // Đọc .env ở thư mục backend (chạy local) hoặc ở thư mục gốc repo (docker compose)
+      envFilePath: ['.env', '../.env'],
     }),
 
     TypeOrmModule.forRoot({
@@ -41,6 +44,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     MonitorsModule,
     UsersModule,
+    AuthModule,
     MonitorChecksModule,
     IncidentsModule,
     NotificationChannelsModule,

@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Eye, EyeOff, Lock, Mail, Info, ArrowRight, CircleDot
+  Eye, EyeOff, Lock, Mail, Info, ArrowRight, CircleDot, AlertCircle
 } from 'lucide-react';
 import { NestPingLogo } from '@/components/brand/NestPingLogo';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { useToast } from '@/components/ui/Toast';
 import { formatResponseTime } from '@/lib/utils';
+import { getAuthErrorMessage, isAuthenticated, login, saveSession } from '@/services/authService';
 
 type EndpointStatus = 'operational' | 'degraded';
 
@@ -36,22 +39,48 @@ function StatusDot({ status }: { status: EndpointStatus }) {
 
 
 export function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // Đã đăng nhập rồi thì không cần hiện form login nữa
+  if (isAuthenticated()) {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // TODO: gọi API đăng nhập tại đây.
-    // Gợi ý: await authService.login({ email, password, remember })
-    // rồi điều hướng bằng navigate('/') hoặc lưu token qua authService.
     const nextErrors: typeof errors = {};
     if (!email.trim()) nextErrors.email = 'Email is required.';
     if (!password) nextErrors.password = 'Password is required.';
     setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setIsSubmitting(true);
+    setFormError(null);
+
+    try {
+      const data = await login(email.trim(), password);
+      // Lưu JWT + thông tin user vào storage (localStorage nếu Remember me, sessionStorage nếu không)
+      saveSession(data.accessToken, data.user, remember);
+      toast('Đăng nhập thành công.', 'success');
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from !== '/login' ? from : '/', { replace: true });
+    } catch (error) {
+      const message = getAuthErrorMessage(error);
+      setFormError(message);
+      toast(message, 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -136,6 +165,7 @@ export function LoginPage() {
                 label="Email address"
                 placeholder="you@company.com"
                 autoComplete="email"
+                disabled={isSubmitting}
                 icon={<Mail className="h-3.5 w-3.5" />}
                 value={email}
                 onChange={(e) => {
@@ -151,6 +181,7 @@ export function LoginPage() {
                 label="Password"
                 placeholder="Enter your password"
                 autoComplete="current-password"
+                disabled={isSubmitting}
                 icon={<Lock className="h-3.5 w-3.5" />}
                 value={password}
                 onChange={(e) => {
@@ -190,8 +221,15 @@ export function LoginPage() {
                 </a>
               </div>
 
-              <Button type="submit" size="lg" className="w-full mt-1">
-                Sign in
+              {formError && (
+                <div className="flex items-start gap-2 rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-xs text-danger">
+                  <AlertCircle className="h-3.5 w-3.5 flex-shrink-0 mt-px" />
+                  <p>{formError}</p>
+                </div>
+              )}
+
+              <Button type="submit" size="lg" className="w-full mt-1" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </form>
@@ -200,7 +238,7 @@ export function LoginPage() {
           <div className="mt-4 flex items-start gap-2 px-1 text-[0.6875rem] leading-[1.5] text-muted">
             <Info className="h-3.5 w-3.5 flex-shrink-0 mt-px text-primary" />
             <p>
-              Interface preview — the sign-in endpoint is not connected yet.
+              Sign in with your NestPing account to access monitors, incidents and status pages.
             </p>
           </div>
 

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/components/ui/Toast';
 import { MonitoringProvider } from '@/context/MonitoringContext';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { RequireAuth } from '@/components/auth/RequireAuth';
 import { OverviewPage } from '@/pages/Overview';
 import { MonitorsPage } from '@/pages/Monitors';
 import { MonitorDetailPage } from '@/pages/MonitorDetail';
@@ -29,7 +30,13 @@ export function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              <Route element={<AppLayout />}>
+              <Route
+                element={
+                  <RequireAuth>
+                    <AppLayout />
+                  </RequireAuth>
+                }
+              >
                 <Route path="/" element={<OverviewPage />} />
                 <Route path="/monitors" element={<MonitorsPage />} />
                 <Route path="/monitors/:id" element={<MonitorDetailPage />} />

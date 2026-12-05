@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NestPingLogo } from '@/components/brand/NestPingLogo';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 interface NavItem {
   label: string;
@@ -68,6 +69,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({ mobileOpen, onMobileClose }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuthUser();
 
   return (
     <>
@@ -154,8 +156,8 @@ export function AppSidebar({ mobileOpen, onMobileClose }: AppSidebarProps) {
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-xs font-medium text-text truncate">Alex Chen</p>
-                <p className="text-[10px] text-muted truncate">alex@nestping.io</p>
+                <p className="text-xs font-medium text-text truncate">{user?.name ?? 'Guest'}</p>
+                <p className="text-[10px] text-muted truncate">{user?.email ?? ''}</p>
               </div>
             )}
           </div>

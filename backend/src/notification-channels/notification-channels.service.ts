@@ -4,7 +4,7 @@ import { UpdateNotificationChannelDto } from './dto/update-notification-channel.
 
 @Injectable()
 export class NotificationChannelsService {
-  create(createNotificationChannelDto: CreateNotificationChannelDto) {
+  create(_createNotificationChannelDto: CreateNotificationChannelDto) {
     return 'This action adds a new notificationChannel';
   }
 
@@ -16,7 +16,7 @@ export class NotificationChannelsService {
     return `This action returns a #${id} notificationChannel`;
   }
 
-  update(id: number, updateNotificationChannelDto: UpdateNotificationChannelDto) {
+  update(id: number, _updateNotificationChannelDto: UpdateNotificationChannelDto) {
     return `This action updates a #${id} notificationChannel`;
   }
 
