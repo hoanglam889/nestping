@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { MonitorsModule } from './monitors/monitors.module';
 import { NotificationLogsModule } from './notification-logs/notification-logs.module';
 import { NotificationChannelsModule } from './notification-channels/notification-channels.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { IncidentsModule } from './incidents/incidents.module';
 import { MonitorChecksModule } from './monitor-checks/monitor-checks.module';
 import { UsersModule } from './users/users.module';
@@ -49,6 +50,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     IncidentsModule,
     NotificationChannelsModule,
     NotificationLogsModule,
+    NotificationsModule,
     
     //ScheduleModule là cách gọi Cron Job
     ScheduleModule.forRoot(),

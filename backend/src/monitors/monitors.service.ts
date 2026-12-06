@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException  } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateMonitorDto } from './dto/create-monitor.dto';
 import { UpdateMonitorDto } from './dto/update-monitor.dto';
 import { Monitors } from '../entities/entities/Monitors';
@@ -6,9 +6,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MonitorChecks } from '../entities/entities/MonitorChecks';
 import { Incidents } from '../entities/entities/Incidents';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class MonitorsService {
+  private readonly logger = new Logger(MonitorsService.name);
+
   constructor(
     @InjectRepository(Monitors)
     private readonly monitorRepo: Repository<Monitors>,
@@ -18,6 +21,8 @@ export class MonitorsService {
 
     @InjectRepository(Incidents)
     private readonly incidentRepo: Repository<Incidents>,
+
+    private readonly notificationsService: NotificationsService,
   ) {} 
 
   //Hàm kẹp thêm Uptime và Response(lấy từ monitor_check mới nhất)
@@ -155,8 +160,19 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
         activeIncident.resolvedAt = resolvedAt;
         activeIncident.durationSeconds = durationSeconds;
         activeIncident.updatedAt = resolvedAt;
-        await this.incidentRepo.save(activeIncident);
+        const resolvedIncident = await this.incidentRepo.save(activeIncident);
         console.log(`[INCIDENT RESOLVED] Monitor ${monitor.name} đã hồi phục sau ${durationSeconds}s!`);
+
+        try {
+          await this.notificationsService.notifyIncidentResolved({
+            incident: resolvedIncident,
+            monitor,
+          });
+        } catch (notifyErr) {
+          this.logger.error(
+            `Lỗi không mong muốn khi gửi thông báo RECOVERY cho incident #${resolvedIncident.id}: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`,
+          );
+        }
     }
  }
  } else {
@@ -192,7 +208,19 @@ async updateStatusAfterCheck(id: string, status: 'SUCCESS' | 'FAILURE' ) {
             detectedAt: now,
             createdAt: now,
           });
-          await this.incidentRepo.save(newIncident);
+          const savedIncident = await this.incidentRepo.save(newIncident);
+
+          try {
+            await this.notificationsService.notifyIncidentDown({
+              incident: savedIncident,
+              monitor,
+              lastCheck: lastMonitorCheck,
+            });
+          } catch (notifyErr) {
+            this.logger.error(
+              `Lỗi không mong muốn khi gửi thông báo DOWN cho incident #${savedIncident.id}: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`,
+            );
+          }
         }
   }
         //

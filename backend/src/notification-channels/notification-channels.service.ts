@@ -67,6 +67,16 @@ export class NotificationChannelsService {
   }
 
   /**
+   * Lấy danh sách Email channels đang hoạt động của user.
+   */
+  async findActiveEmailChannelsByUserId(userId: string): Promise<NotificationChannels[]> {
+    return await this.channelRepo.find({
+      where: { userId, type: 'EMAIL', isActive: true },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  /**
    * Find a channel by user and type (regardless of isActive status).
    * Used to check for existing channels before creating/updating.
    */
