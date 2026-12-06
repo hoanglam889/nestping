@@ -44,5 +44,16 @@ export const getStoredUser = (): AuthUser | null => {
   }
 };
 
+/** Cập nhật thông tin user trong storage đang giữ session */
+export const updateStoredUser = (user: AuthUser): void => {
+  const targetStorage = localStorage.getItem(TOKEN_STORAGE_KEY)
+    ? localStorage
+    : sessionStorage.getItem(TOKEN_STORAGE_KEY)
+      ? sessionStorage
+      : localStorage;
+
+  targetStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+};
+
 /** Đã đăng nhập hay chưa (dựa trên access token) */
 export const isAuthenticated = (): boolean => Boolean(getToken());

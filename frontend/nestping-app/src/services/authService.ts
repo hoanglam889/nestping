@@ -47,6 +47,12 @@ export const getCurrentUser = async (): Promise<AuthUser> => {
   return response.data;
 };
 
+/** Gọi PATCH /users/me — cập nhật tên hiển thị của user hiện tại */
+export const updateProfile = async (name: string): Promise<AuthUser> => {
+  const response = await apiClient.patch<AuthUser>('/users/me', { name });
+  return response.data;
+};
+
 /** Lấy message lỗi từ response của NestJS để hiển thị cho người dùng */
 export const getAuthErrorMessage = (
   error: unknown,

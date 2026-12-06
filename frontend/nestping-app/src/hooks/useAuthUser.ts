@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { clearSession, getStoredUser } from '@/services/session';
+import { clearSession, getStoredUser, updateStoredUser } from '@/services/session';
 import type { AuthUser } from '@/types';
 
 /**
- * Lấy user hiện tại từ storage (đã đăng nhập) và cung cấp hàm logout.
+ * Lấy user hiện tại từ storage (đã đăng nhập) và cung cấp hàm logout / updateUser.
  */
 export function useAuthUser() {
-  // `revision` chỉ để ép đọc lại storage khi session vừa thay đổi (login/logout)
+  // `revision` chỉ để ép đọc lại storage khi session vừa thay đổi (login/logout/update)
   const [revision, setRevision] = useState(0);
   const user = useMemo<AuthUser | null>(() => getStoredUser(), [revision]);
 
@@ -15,5 +15,10 @@ export function useAuthUser() {
     setRevision((current) => current + 1);
   }, []);
 
-  return { user, logout };
+  const updateUser = useCallback((nextUser: AuthUser) => {
+    updateStoredUser(nextUser);
+    setRevision((current) => current + 1);
+  }, []);
+
+  return { user, logout, updateUser };
 }

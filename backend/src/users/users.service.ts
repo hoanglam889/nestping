@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ConflictException} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Users } from '../entities/entities/Users';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -65,6 +66,25 @@ export class UsersService {
     Object.assign(existingUser, updateUserDto);
     // 4. Lưu lại (TypeORM tự biết đây là lệnh UPDATE vì user đã có sẵn id)
     return await this.userRepo.save(existingUser);;
+  }
+
+  /** Cập nhật tên hiển thị cho user đang đăng nhập (không cho sửa email/password) */
+  async updateProfile(id: string, dto: UpdateProfileDto) {
+    const existingUser = await this.findOne(id);
+    if (!existingUser) {
+      throw new NotFoundException(`Không tìm thấy User với ID: ${id}`);
+    }
+
+    existingUser.name = dto.name.trim();
+    existingUser.updatedAt = new Date();
+    const saved = await this.userRepo.save(existingUser);
+
+    return {
+      id: saved.id,
+      name: saved.name,
+      email: saved.email,
+      role: 'user',
+    };
   }
 
   remove(id: number) {

@@ -1,35 +1,37 @@
 import { useState, useEffect } from 'react';
 import { 
-  User, Bell, Sliders, Shield, Save, Key, 
-  RefreshCw, Smartphone, Mail 
+  User, Bell, Save, Smartphone, Mail 
+  // Sliders, Shield, Key, RefreshCw, // TODO: Dùng cho Monitoring Defaults & Account & Plan sau
 } from 'lucide-react';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+// import { Select } from '@/components/ui/Select'; // TODO: Dùng cho Timezone & Monitoring Defaults sau
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { useMonitoring } from '@/context/MonitoringContext';
 import { cn } from '@/lib/utils';
 import { notificationService } from '@/services/notificationService';
+import { getAuthErrorMessage, updateProfile } from '@/services/authService';
 import { useAuthUser } from '@/hooks/useAuthUser';
 
-type SettingsTab = 'profile' | 'notifications' | 'monitoring' | 'account';
+type SettingsTab = 'profile' | 'notifications'; // | 'monitoring' | 'account';
 
 export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const { toast } = useToast();
   const { resetAllData } = useMonitoring();
-  const { user } = useAuthUser();
+  const { user, updateUser } = useAuthUser();
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   // Profile state
   const [profile, setProfile] = useState({
-    displayName: 'Alex Chen',
-    email: 'alex@nestping.io',
-    timezone: 'UTC+00:00 (London, Dublin)',
+    displayName: user?.name ?? '',
+    email: user?.email ?? '',
+    // timezone: 'UTC+00:00 (London, Dublin)', // TODO: Phát triển sau
   });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // Notifications state
   const [notifications, setNotifications] = useState({
@@ -58,13 +60,13 @@ export function SettingsPage() {
     telegram: '',
   });
 
-  // Monitoring defaults
-  const [monitoringDefaults, setMonitoringDefaults] = useState({
-    defaultInterval: '300',
-    failureThreshold: '2',
-    timeout: '10',
-    followRedirects: true,
-  });
+  // Monitoring defaults (TODO: Phát triển sau)
+  // const [monitoringDefaults, setMonitoringDefaults] = useState({
+  //   defaultInterval: '300',
+  //   failureThreshold: '2',
+  //   timeout: '10',
+  //   followRedirects: true,
+  // });
 
   // Load notification settings when Notifications tab opens
   useEffect(() => {
@@ -97,8 +99,28 @@ export function SettingsPage() {
     }
   };
 
-  const handleSaveProfile = () => {
-    toast('Profile settings saved successfully.', 'success');
+  const handleSaveProfile = async () => {
+    const trimmedName = profile.displayName.trim();
+    if (!trimmedName) {
+      toast('Tên hiển thị không được để trống.', 'error');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const updatedUser = await updateProfile(trimmedName);
+      updateUser(updatedUser);
+      setProfile((prev) => ({
+        ...prev,
+        displayName: updatedUser.name,
+        email: updatedUser.email,
+      }));
+      toast('Đã cập nhật tên hiển thị thành công.', 'success');
+    } catch (err) {
+      toast(getAuthErrorMessage(err, 'Không thể cập nhật thông tin cá nhân.'), 'error');
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleSaveNotifications = async () => {
@@ -173,8 +195,9 @@ export function SettingsPage() {
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'monitoring', label: 'Monitoring Defaults', icon: Sliders },
-    { id: 'account', label: 'Account & Plan', icon: Shield },
+    // TODO: Phát triển sau - Monitoring Defaults & Account & Plan
+    // { id: 'monitoring', label: 'Monitoring Defaults', icon: Sliders },
+    // { id: 'account', label: 'Account & Plan', icon: Shield },
   ] as const;
 
   return (
@@ -219,11 +242,11 @@ export function SettingsPage() {
 
               <div className="flex items-center gap-4 py-2">
                 <div className="h-12 w-12 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary font-semibold text-base">
-                  AC
+                  {(profile.displayName.trim().slice(0, 2) || 'U').toUpperCase()}
                 </div>
                 <div>
-                  <h4 className="text-sm font-medium text-text">{profile.displayName}</h4>
-                  <p className="text-xs text-muted">DevOps Lead</p>
+                  <h4 className="text-sm font-medium text-text">{profile.displayName || 'User'}</h4>
+                  <p className="text-xs text-muted">{user?.email ?? profile.email}</p>
                 </div>
               </div>
 
@@ -238,9 +261,12 @@ export function SettingsPage() {
                   id="email"
                   label="Email Address"
                   type="email"
-                  value={profile.email}
-                  onChange={e => setProfile(p => ({ ...p, email: e.target.value }))}
+                  value={user?.email ?? profile.email}
+                  disabled
+                  readOnly
+                  description="Email không thể thay đổi."
                 />
+                {/* TODO: Phát triển sau - Timezone
                 <Select
                   id="timezone"
                   label="Timezone"
@@ -253,11 +279,12 @@ export function SettingsPage() {
                   <option value="UTC+07:00 (Bangkok, Hanoi, Jakarta)">UTC+07:00 (Bangkok, Hanoi, Jakarta)</option>
                   <option value="UTC+09:00 (Tokyo, Seoul)">UTC+09:00 (Tokyo, Seoul)</option>
                 </Select>
+                */}
               </div>
 
               <div className="pt-2 border-t border-border flex justify-end">
-                <Button size="sm" onClick={handleSaveProfile}>
-                  <Save className="h-3.5 w-3.5" /> Save Changes
+                <Button size="sm" disabled={savingProfile} onClick={handleSaveProfile}>
+                  <Save className="h-3.5 w-3.5" /> {savingProfile ? 'Đang lưu...' : 'Save Changes'}
                 </Button>
               </div>
             </div>
@@ -343,7 +370,7 @@ export function SettingsPage() {
             </div>
           )}
 
-          {/* MONITORING DEFAULTS TAB */}
+          {/* TODO: Phát triển sau - MONITORING DEFAULTS TAB & ACCOUNT & PLAN TAB
           {activeTab === 'monitoring' && (
             <div className="bg-card border border-border rounded-lg p-5 space-y-5">
               <div>
@@ -396,10 +423,10 @@ export function SettingsPage() {
             </div>
           )}
 
-          {/* ACCOUNT & PLAN TAB */}
+          // ACCOUNT & PLAN TAB
           {activeTab === 'account' && (
             <div className="space-y-5">
-              {/* Plan info */}
+              // Plan info
               <div className="bg-card border border-border rounded-lg p-5">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -437,7 +464,7 @@ export function SettingsPage() {
                 </div>
               </div>
 
-              {/* API Keys */}
+              // API Keys
               <div className="bg-card border border-border rounded-lg p-5">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -466,7 +493,7 @@ export function SettingsPage() {
                 </div>
               </div>
 
-              {/* Reset Demo Data */}
+              // Reset Demo Data
               <div className="bg-card border border-danger/20 rounded-lg p-5">
                 <div className="flex items-start gap-3 justify-between">
                   <div>
@@ -482,6 +509,7 @@ export function SettingsPage() {
               </div>
             </div>
           )}
+          */}
         </div>
       </div>
 
