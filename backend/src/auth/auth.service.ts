@@ -1,7 +1,10 @@
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { UsersService } from '../users/users.service';
+import { NotificationChannels } from '../entities/entities/NotificationChannels';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import type {
@@ -41,6 +44,9 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
+    @InjectRepository(NotificationChannels)
+    private readonly channelRepo: Repository<NotificationChannels>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async login(loginDto: LoginDto): Promise<LoginResult> {
@@ -88,19 +94,49 @@ export class AuthService {
   }
 
   /**
-   * Đăng ký user mới: kiểm tra mật khẩu khớp, tạo user (mật khẩu được hash trong UsersService).
-   * Trả về thông báo thành công để client hiển thị.
+   * Đăng ký user mới: kiểm tra mật khẩu khớp, tạo user + default email channel
+   * trong cùng một transaction. Nếu channel creation fails, registration sẽ rollback.
    */
   async register(registerDto: RegisterDto): Promise<{ message: string }> {
     if (registerDto.password !== registerDto.confirmPassword) {
       throw new BadRequestException('Mật khẩu xác nhận không khớp.');
     }
 
-    await this.usersService.create({
-      name: registerDto.name,
-      email: registerDto.email,
-      password: registerDto.password,
-    });
+    // Use a transaction to ensure user creation + default channel creation are atomic
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Create the user
+      const user = await this.usersService.create({
+        name: registerDto.name,
+        email: registerDto.email,
+        password: registerDto.password,
+      });
+
+      // Create default EMAIL channel with name "Primary Email"
+      const now = new Date();
+      const defaultChannel = this.channelRepo.create({
+        userId: user.id,
+        name: 'Primary Email',
+        type: 'EMAIL',
+        destination: registerDto.email,
+        config: null,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await queryRunner.manager.save(defaultChannel);
+
+      await queryRunner.commitTransaction();
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
 
     return { message: 'Đăng ký thành công. Bạn có thể đăng nhập ngay bây giờ.' };
   }

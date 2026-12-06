@@ -1,8 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
 import { IncidentsService } from './incidents.service';
 import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
 
 @Controller('incidents')
+@UseGuards(JwtAuthGuard)
 export class IncidentsController {
   constructor(private readonly incidentsService: IncidentsService) {}
 
@@ -20,8 +24,8 @@ create(@Body() data: {
 }
 
   @Get()
-  findAll() {
-    return this.incidentsService.findAll();
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.incidentsService.findAll(user.userId);
   }
 
   @Get(':id')

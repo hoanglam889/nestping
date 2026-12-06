@@ -2,6 +2,8 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@n
 import { NotificationChannelsService } from './notification-channels.service';
 import { CreateNotificationChannelDto } from './dto/create-notification-channel.dto';
 import { UpdateNotificationChannelDto } from './dto/update-notification-channel.dto';
+import { UpdateEmailChannelDto } from './dto/update-email-channel.dto';
+import { UpdateTelegramChannelDto } from './dto/update-telegram-channel.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
@@ -19,6 +21,45 @@ export class NotificationChannelsController {
   @Get()
   findAll(@CurrentUser() user: AuthenticatedUser) {
     return this.notificationChannelsService.findAll(user.userId);
+  }
+
+  /**
+   * Get all notification settings for the current user (channels + preferences)
+   */
+  @Get('settings')
+  async getSettings(@CurrentUser() user: AuthenticatedUser) {
+    // Find email and telegram channels (including inactive ones)
+    const emailChannel = await this.notificationChannelsService.findByUserAndType(user.userId, 'EMAIL');
+    const telegramChannel = await this.notificationChannelsService.findByUserAndType(user.userId, 'TELEGRAM');
+
+    return {
+      email: emailChannel ? {
+        id: emailChannel.id,
+        destination: emailChannel.destination,
+        isActive: emailChannel.isActive,
+      } : null,
+      telegram: telegramChannel ? {
+        id: telegramChannel.id,
+        destination: telegramChannel.destination,
+        isActive: telegramChannel.isActive,
+      } : null,
+    };
+  }
+
+  /**
+   * Update email channel
+   */
+  @Patch('email')
+  updateEmail(@Body() dto: UpdateEmailChannelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.notificationChannelsService.updateEmailChannel(user.userId, dto);
+  }
+
+  /**
+   * Create or update Telegram channel
+   */
+  @Patch('telegram')
+  updateTelegram(@Body() dto: UpdateTelegramChannelDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.notificationChannelsService.updateTelegramChannel(user.userId, dto);
   }
 
   @Get(':id')

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { Lock, Mail, ArrowRight, CircleDot } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, CircleDot } from 'lucide-react';
 import { NestPingLogo } from '@/components/brand/NestPingLogo';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
-import { register } from '@/services/authService';
+import { getAuthErrorMessage, register } from '@/services/authService';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -47,9 +47,7 @@ export function RegisterPage() {
       toast('Đăng ký thành công. Bạn có thể đăng nhập ngay.', 'success');
       navigate('/login', { replace: true });
     } catch (error) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Đăng ký thất bại. Vui lòng thử lại.';
+      const message = getAuthErrorMessage(error, 'Đăng ký thất bại. Vui lòng thử lại.');
       setFormError(message);
       toast(message, 'error');
     } finally {
@@ -142,7 +140,7 @@ export function RegisterPage() {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
                   >
-                    {showPassword ? <Lock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                    {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
                 }
               />
@@ -170,7 +168,7 @@ export function RegisterPage() {
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showConfirmPassword}
                   >
-                    {showConfirmPassword ? <Lock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                    {showConfirmPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
                 }
               />

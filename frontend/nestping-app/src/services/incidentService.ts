@@ -1,6 +1,6 @@
 import apiClient from "./apiClient.ts";
 
-export const getAllIncidents = async () => {
+export const getAllIncidents = async (userId?: string) => {
     const response = await apiClient.get('/incidents');
     return response.data;
 }

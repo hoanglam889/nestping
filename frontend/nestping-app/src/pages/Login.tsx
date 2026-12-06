@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye, EyeOff, Lock, Mail, Info, ArrowRight, CircleDot, AlertCircle
 } from 'lucide-react';
@@ -244,14 +244,13 @@ export function LoginPage() {
 
           <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted">
             <span>No workspace yet?</span>
-            <a
-              href="#"
-              onClick={(e) => e.preventDefault()}
+            <Link
+              to="/register"
               className="inline-flex items-center gap-1 text-primary hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
             >
               Create one
               <ArrowRight className="h-3 w-3" />
-            </a>
+            </Link>
           </div>
 
           <p className="mt-8 flex items-center justify-center gap-1.5 text-[0.6875rem] text-muted">

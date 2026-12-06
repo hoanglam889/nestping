@@ -16,6 +16,7 @@ import {
 import type { Incident, IncidentEvent, IncidentEventType } from '@/types';
 import { getAllIncidents, updateIncident } from '@/services/incidentService';
 import { createMonitorCheck } from '@/services/monitorCheckService';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 // Chuẩn hóa dữ liệu Incident từ Backend sang định dạng UI
 function normalizeIncident(item: any): Incident {
@@ -222,6 +223,7 @@ function IncidentDetailView({
 // - Hiển thị số lượng incidents đang active
 export function IncidentsPage() {
   const { id } = useParams<{ id?: string }>();
+  const { user } = useAuthUser();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const { toast } = useToast();
   const [search, setSearch] = useState('');
@@ -230,7 +232,8 @@ export function IncidentsPage() {
 
   // Tải danh sách incidents từ Backend
   const loadData = () => {
-    getAllIncidents()
+    if (!user?.id) return;
+    getAllIncidents(user.id)
       .then((data: any) => {
         const formatted = Array.isArray(data) ? data.map(normalizeIncident) : [];
         setIncidents(formatted);
@@ -244,7 +247,7 @@ export function IncidentsPage() {
   // Gọi loadData khi component được mount
   useEffect(() => {
     loadData();
-  }, []);
+  }, [user?.id]);
 
   // Tìm incident theo id từ URL params
   const selectedIncident = id ? incidents.find(i => i.id === id) : null;

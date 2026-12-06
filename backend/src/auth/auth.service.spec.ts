@@ -4,11 +4,17 @@ import { UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuthService, DEFAULT_USER_ROLE, JWT_EXPIRES_IN_SECONDS } from './auth.service';
 import { UsersService } from '../users/users.service';
+import { Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { NotificationChannels } from '../entities/entities/NotificationChannels';
+import { getRepositoryToken } from '@nestjs/typeorm';
 
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: { findByEmail: jest.Mock };
   let jwtService: { sign: jest.Mock };
+  let channelRepo: Repository<NotificationChannels>;
+  let dataSource: DataSource;
 
   const plainPassword = 'secret123';
   const user = {
@@ -21,12 +27,16 @@ describe('AuthService', () => {
   beforeEach(async () => {
     usersService = { findByEmail: jest.fn() };
     jwtService = { sign: jest.fn().mockReturnValue('signed.jwt.token') };
+    channelRepo = { save: jest.fn() } as unknown as Repository<NotificationChannels>;
+    dataSource = { createQueryRunner: jest.fn() } as unknown as DataSource;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: getRepositoryToken(NotificationChannels), useValue: channelRepo },
+        { provide: DataSource, useValue: dataSource },
       ],
     }).compile();
 

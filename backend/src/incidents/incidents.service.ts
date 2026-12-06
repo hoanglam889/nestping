@@ -34,10 +34,11 @@ export class IncidentsService {
     return await this.incidentRepo.save(newIncident);
   }
 
-  findAll() {
+  findAll(userId: string) {
     return this.incidentRepo.find({
       order: { startedAt: 'DESC' },
       relations: ['monitor'],
+      where: { monitor: { userId } },
     });
   }
 

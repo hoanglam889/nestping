@@ -48,8 +48,10 @@ export const getCurrentUser = async (): Promise<AuthUser> => {
 };
 
 /** Lấy message lỗi từ response của NestJS để hiển thị cho người dùng */
-export const getAuthErrorMessage = (error: unknown): string => {
-  const fallback = 'Đăng nhập thất bại. Vui lòng thử lại.';
+export const getAuthErrorMessage = (
+  error: unknown,
+  fallback = 'Đăng nhập thất bại. Vui lòng thử lại.'
+): string => {
   const response = (error as { response?: { data?: { message?: unknown } } })?.response;
   const message = response?.data?.message;
 

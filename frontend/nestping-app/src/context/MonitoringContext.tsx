@@ -1,7 +1,15 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import type { Monitor, Incident, MonitorStatus } from '@/types';
+import type { Monitor, Incident } from '@/types';
 import { monitors as initialMonitors, incidents as initialIncidents } from '@/data/mockData';
-import { getAllMonitors } from '../services/monitorService.ts';
+import {
+  getAllMonitors,
+  createMonitor as createMonitorService,
+  updateMonitor as updateMonitorService,
+  deleteMonitor as deleteMonitorService,
+  togglePauseMonitor as togglePauseMonitorService,
+} from '../services/monitorService.ts';
+import { getAllIncidents } from '../services/incidentService';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 interface MonitoringStats {
   totalMonitors: number;
@@ -33,31 +41,96 @@ const MonitoringContext = createContext<MonitoringContextType | null>(null);
 const STORAGE_KEY_MONITORS = 'nestping_monitors_v1';
 const STORAGE_KEY_INCIDENTS = 'nestping_incidents_v1';
 
+// Chuẩn hóa dữ liệu Incident từ Backend sang định dạng UI
+function normalizeIncident(item: any): Incident {
+  const status = item.status === 'OPEN' || item.status === 'active' ? 'active' : 'resolved';
+  const startedAt = item.startedAt || new Date().toISOString();
+  const resolvedAt = item.resolvedAt ?? undefined;
+  const duration =
+    item.duration ??
+    (item.durationSeconds != null ? Math.max(1, Math.round(item.durationSeconds / 60)) : undefined);
+
+  const defaultTimeline: IncidentEvent[] = [
+    {
+      id: `${item.id}-created`,
+      type: 'incident_created',
+      timestamp: startedAt,
+      message: item.cause || item.title || 'Incident detected',
+    },
+    ...(resolvedAt
+      ? [
+          {
+            id: `${item.id}-resolved`,
+            type: 'incident_resolved' as const,
+            timestamp: resolvedAt,
+            message: 'Monitor recovered and incident was resolved.',
+          },
+        ]
+      : []),
+  ];
+
+  return {
+    id: String(item.id),
+    monitorId: String(item.monitorId),
+    monitorName: item.monitorName ?? item.monitor?.name ?? `Monitor #${item.monitorId}`,
+    title: item.title || 'Downtime detected',
+    status,
+    startedAt,
+    resolvedAt,
+    duration,
+    timeline: Array.isArray(item.timeline) ? item.timeline : defaultTimeline,
+  };
+}
+
+export interface IncidentEvent {
+  id: string;
+  type: IncidentEventType;
+  timestamp: string; // ISO date
+  message: string;
+}
+
+export type IncidentEventType =
+  | 'failure_detected'
+  | 'threshold_reached'
+  | 'incident_created'
+  | 'recovery_detected'
+  | 'incident_resolved'
+  | 'monitoring_resumed';
+
 export function MonitoringProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuthUser();
+  const userId = user?.id;
+
   const [monitors, setMonitors] = useState<Monitor[]>([]);
 
   const [incidents, setIncidents] = useState<Incident[]>(() => {
+    // Try to load from localStorage first
     try {
       const saved = localStorage.getItem(STORAGE_KEY_INCIDENTS);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parsed;
+      }
     } catch {
       // ignore
     }
     return initialIncidents;
   });
 
-    // Tải danh sách monitors từ MySQL Backend
+  // Load monitors from backend with user filtering
   useEffect(() => {
+    if (!userId) return;
     getAllMonitors()
       .then((data: any) => {
-        // Chuyển đổi dữ liệu từ Backend sang format Frontend hiển thị
-        const formatted = (data || []).map((item: any) => ({
+        // Filter monitors by userId if backend supports it
+        const filtered = userId ? data.filter((m: any) => m.userId === userId) : data;
+        const formatted = (filtered || []).map((item: any) => ({
           id: String(item.id),
           name: item.name,
           url: item.url,
           status: item.status === 'UP' ? 'operational' : item.status === 'DOWN' ? 'down' : item.status === 'PAUSED' ? 'paused' : 'operational',
-          responseTime: 0,
-          uptime: 100,
+          responseTime: item.responseTime || 0,
+          uptime: item.uptime,
           checkInterval: item.checkInterval || 60,
           lastChecked: item.lastCheckedAt || new Date().toISOString(),
           createdAt: item.createdAt || new Date().toISOString(),
@@ -67,7 +140,20 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
       .catch((err: any) => {
         console.error('Lỗi khi tải monitors từ Backend:', err);
       });
-  }, []);
+  }, [userId]);
+
+  // Load incidents from backend with user filtering
+  useEffect(() => {
+    if (!userId) return;
+    getAllIncidents(userId)
+      .then((data: any) => {
+        const formatted = Array.isArray(data) ? data.map(normalizeIncident) : [];
+        setIncidents(formatted);
+      })
+      .catch((err) => {
+        console.error('Lỗi tải incidents:', err);
+      });
+  }, [userId]);
 
   useEffect(() => {
     try {
@@ -77,34 +163,93 @@ export function MonitoringProvider({ children }: { children: ReactNode }) {
     }
   }, [incidents]);
 
-  const addMonitor = (newMon: Monitor) => {
-    setMonitors(prev => [newMon, ...prev]);
+  const addMonitor = async (newMon: Monitor) => {
+    try {
+      const created = await createMonitorService({
+        name: newMon.name,
+        url: newMon.url,
+        userId: userId,
+        checkInterval: newMon.checkInterval || 60,
+        status: 'UP',
+      });
+      const formatted: Monitor = {
+        id: String(created.id),
+        name: created.name,
+        url: created.url,
+        status: created.status === 'UP' ? 'operational' : created.status === 'DOWN' ? 'down' : created.status === 'PAUSED' ? 'paused' : 'operational',
+        responseTime: created.responseTime || 0,
+        uptime: created.uptime,
+        checkInterval: created.checkInterval || 60,
+        lastChecked: created.lastCheckedAt || new Date().toISOString(),
+        createdAt: created.createdAt || new Date().toISOString(),
+      };
+      setMonitors(prev => [formatted, ...prev]);
+    } catch (err) {
+      console.error('Lỗi khi thêm monitor:', err);
+      throw err;
+    }
   };
 
-  const updateMonitor = (updated: Monitor) => {
-    setMonitors(prev => prev.map(m => (m.id === updated.id ? updated : m)));
-    // Also update incidents monitorName if changed
-    setIncidents(prev =>
-      prev.map(i => (i.monitorId === updated.id ? { ...i, monitorName: updated.name } : i))
-    );
+  const updateMonitor = async (updated: Monitor) => {
+    try {
+      const updatedData = await updateMonitorService(updated.id, {
+        name: updated.name,
+        url: updated.url,
+        checkInterval: updated.checkInterval || 60,
+      });
+      const formatted: Monitor = {
+        id: String(updatedData.id),
+        name: updatedData.name,
+        url: updatedData.url,
+        status: updatedData.status === 'UP' ? 'operational' : updatedData.status === 'DOWN' ? 'down' : updatedData.status === 'PAUSED' ? 'paused' : 'operational',
+        responseTime: updatedData.responseTime || 0,
+        uptime: updatedData.uptime,
+        checkInterval: updatedData.checkInterval || 60,
+        lastChecked: updatedData.lastCheckedAt || new Date().toISOString(),
+        createdAt: updatedData.createdAt || new Date().toISOString(),
+      };
+      setMonitors(prev => prev.map(m => (m.id === formatted.id ? formatted : m)));
+      // Also update incidents monitorName if changed
+      setIncidents(prev =>
+        prev.map(i => (i.monitorId === formatted.id ? { ...i, monitorName: formatted.name } : i))
+      );
+    } catch (err) {
+      console.error('Lỗi khi cập nhật monitor:', err);
+      throw err;
+    }
   };
 
-  const deleteMonitor = (id: string) => {
-    setMonitors(prev => prev.filter(m => m.id !== id));
+  const deleteMonitor = async (id: string) => {
+    try {
+      await deleteMonitorService(id);
+      setMonitors(prev => prev.filter(m => m.id !== id));
+    } catch (err) {
+      console.error('Lỗi khi xóa monitor:', err);
+      throw err;
+    }
   };
 
-  const togglePauseMonitor = (id: string) => {
-    setMonitors(prev =>
-      prev.map(m => {
-        if (m.id !== id) return m;
-        const newStatus: MonitorStatus = m.status === 'paused' ? 'operational' : 'paused';
-        return {
-          ...m,
-          status: newStatus,
-          lastChecked: new Date().toISOString(),
-        };
-      })
-    );
+  const togglePauseMonitor = async (id: string) => {
+    try {
+      const updatedData = await togglePauseMonitorService(id);
+      const formatted: Monitor = {
+        id: String(updatedData.id),
+        name: updatedData.name,
+        url: updatedData.url,
+        status: updatedData.status === 'UP' ? 'operational' : updatedData.status === 'DOWN' ? 'down' : updatedData.status === 'PAUSED' ? 'paused' : 'operational',
+        responseTime: updatedData.responseTime || 0,
+        uptime: updatedData.uptime,
+        checkInterval: updatedData.checkInterval || 60,
+        lastChecked: updatedData.lastCheckedAt || new Date().toISOString(),
+        createdAt: updatedData.createdAt || new Date().toISOString(),
+      };
+      setMonitors(prev =>
+        prev.map(m => (m.id === formatted.id ? formatted : m))
+      );
+    } catch (err) {
+      console.error('Lỗi khi toggle pause:', err);
+      throw err;
+    }
   };
 
   const triggerManualCheck = (id: string) => {

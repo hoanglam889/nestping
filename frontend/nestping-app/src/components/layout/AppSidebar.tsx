@@ -7,6 +7,7 @@ import {
 import { cn } from '@/lib/utils';
 import { NestPingLogo } from '@/components/brand/NestPingLogo';
 import { useAuthUser } from '@/hooks/useAuthUser';
+import { useMonitoring } from '@/context/MonitoringContext';
 
 interface NavItem {
   label: string;
@@ -70,6 +71,7 @@ interface AppSidebarProps {
 export function AppSidebar({ mobileOpen, onMobileClose }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const { user } = useAuthUser();
+  const { monitors } = useMonitoring();
 
   return (
     <>
@@ -132,17 +134,22 @@ export function AppSidebar({ mobileOpen, onMobileClose }: AppSidebarProps) {
             {!collapsed && <span>Settings</span>}
           </NavLink>
 
-          {/* Free Plan */}
+          {/* Free Plan - Real quota from user's monitors */}
           {!collapsed && (
             <div className="mt-2 px-2.5 py-2 rounded-md bg-background border border-border">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] font-medium text-muted uppercase tracking-wider">Free Plan</span>
-                <span className="text-[10px] tabular text-muted">5 / 5</span>
+                <span className="text-[10px] tabular text-muted">{monitors.length} / 5</span>
               </div>
               <div className="h-1 rounded-full bg-border overflow-hidden">
-                <div className="h-full bg-warning rounded-full w-full" />
+                <div 
+                  className={`h-full rounded-full transition-all duration-300 ${monitors.length >= 5 ? 'bg-warning' : 'bg-primary'}`}
+                  style={{ width: `${Math.min(100, (monitors.length / 5) * 100)}%` }}
+                />
               </div>
-              <p className="text-[10px] text-muted mt-1.5">Monitor quota full</p>
+              <p className="text-[10px] text-muted mt-1.5">
+                {monitors.length >= 5 ? 'Monitor quota full' : `${5 - monitors.length} monitors remaining`}
+              </p>
             </div>
           )}
 

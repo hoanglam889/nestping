@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   User, Bell, Sliders, Shield, Save, Key, 
   RefreshCw, Smartphone, Mail 
@@ -12,6 +12,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { useMonitoring } from '@/context/MonitoringContext';
 import { cn } from '@/lib/utils';
+import { notificationService } from '@/services/notificationService';
+import { useAuthUser } from '@/hooks/useAuthUser';
 
 type SettingsTab = 'profile' | 'notifications' | 'monitoring' | 'account';
 
@@ -19,6 +21,7 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const { toast } = useToast();
   const { resetAllData } = useMonitoring();
+  const { user } = useAuthUser();
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   // Profile state
@@ -31,12 +34,28 @@ export function SettingsPage() {
   // Notifications state
   const [notifications, setNotifications] = useState({
     emailAlerts: true,
-    emailAddress: 'alex@nestping.io',
-    telegramAlerts: true,
-    telegramChatId: '@nestping_devops_alerts',
-    downAlerts: true,
-    recoveryAlerts: true,
+    emailAddress: user?.email ?? '',
+    telegramAlerts: false,
+    telegramChatId: '',
     weeklyReport: false,
+  });
+
+  // Track which channels already exist in DB
+  const [existingChannels, setExistingChannels] = useState({
+    email: false,
+    telegram: false,
+  });
+
+  // Loading states
+  const [loading, setLoading] = useState({
+    settings: false,
+    saving: false,
+  });
+
+  // Error states
+  const [errors, setErrors] = useState({
+    email: '',
+    telegram: '',
   });
 
   // Monitoring defaults
@@ -47,8 +66,103 @@ export function SettingsPage() {
     followRedirects: true,
   });
 
-  const handleSave = (section: string) => {
-    toast(`${section} settings saved successfully.`, 'success');
+  // Load notification settings when Notifications tab opens
+  useEffect(() => {
+    if (activeTab === 'notifications') {
+      loadSettings();
+    }
+  }, [activeTab]);
+
+  const loadSettings = async () => {
+    setLoading((prev) => ({ ...prev, settings: true }));
+    try {
+      const settings = await notificationService.getSettings();
+
+      setExistingChannels({
+        email: Boolean(settings.email),
+        telegram: Boolean(settings.telegram),
+      });
+
+      setNotifications((prev) => ({
+        ...prev,
+        emailAlerts: settings.email ? Boolean(settings.email.isActive) : true,
+        emailAddress: settings.email?.destination ?? user?.email ?? '',
+        telegramAlerts: settings.telegram ? Boolean(settings.telegram.isActive) : false,
+        telegramChatId: settings.telegram?.destination ?? '',
+      }));
+    } catch (err: any) {
+      toast('Không thể tải cài đặt thông báo', 'error');
+    } finally {
+      setLoading((prev) => ({ ...prev, settings: false }));
+    }
+  };
+
+  const handleSaveProfile = () => {
+    toast('Profile settings saved successfully.', 'success');
+  };
+
+  const handleSaveNotifications = async () => {
+    setErrors({ email: '', telegram: '' });
+
+    const email = notifications.emailAddress.trim();
+    const telegram = notifications.telegramChatId.trim();
+
+    // Validate email
+    if (notifications.emailAlerts) {
+      if (!email) {
+        setErrors((prev) => ({ ...prev, email: 'Vui lòng nhập địa chỉ email' }));
+        return;
+      }
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        setErrors((prev) => ({ ...prev, email: 'Email không đúng định dạng' }));
+        return;
+      }
+    }
+
+    // Validate Telegram destination
+    if (notifications.telegramAlerts) {
+      if (!telegram) {
+        setErrors((prev) => ({ ...prev, telegram: 'Vui lòng nhập Telegram Chat ID' }));
+        return;
+      }
+      const telegramRegex = /^(@[a-zA-Z0-9_]{5,32}|-?\d{5,})$/;
+      if (!telegramRegex.test(telegram)) {
+        setErrors((prev) => ({ ...prev, telegram: 'Telegram Chat ID không hợp lệ (ví dụ: @channel_name hoặc -1001234567890)' }));
+        return;
+      }
+    }
+
+    setLoading((prev) => ({ ...prev, saving: true }));
+    try {
+      let savedEmail = existingChannels.email;
+      let savedTelegram = existingChannels.telegram;
+
+      // Save email channel if enabled, already exists, or has a destination
+      if (notifications.emailAlerts || existingChannels.email || email) {
+        await notificationService.updateEmail({
+          ...(email ? { destination: email } : {}),
+          isActive: notifications.emailAlerts,
+        });
+        savedEmail = true;
+      }
+
+      // Save Telegram channel if enabled, already exists, or has a destination
+      if (notifications.telegramAlerts || existingChannels.telegram || telegram) {
+        await notificationService.updateTelegram({
+          ...(telegram ? { destination: telegram } : {}),
+          isActive: notifications.telegramAlerts,
+        });
+        savedTelegram = true;
+      }
+
+      setExistingChannels({ email: savedEmail, telegram: savedTelegram });
+      toast('Cài đặt thông báo đã được lưu thành công.', 'success');
+    } catch (err: any) {
+      toast('Lỗi khi lưu cài đặt thông báo', 'error');
+    } finally {
+      setLoading((prev) => ({ ...prev, saving: false }));
+    }
   };
 
   const handleResetData = () => {
@@ -85,8 +199,7 @@ export function SettingsPage() {
                   activeTab === tab.id
                     ? 'bg-card text-primary border border-border/80 shadow-sm'
                     : 'text-muted hover:text-text hover:bg-card/40'
-                )}
-              >
+                )} >
                 <tab.icon className="h-3.5 w-3.5 flex-shrink-0" />
                 {tab.label}
               </button>
@@ -143,7 +256,7 @@ export function SettingsPage() {
               </div>
 
               <div className="pt-2 border-t border-border flex justify-end">
-                <Button size="sm" onClick={() => handleSave('Profile')}>
+                <Button size="sm" onClick={handleSaveProfile}>
                   <Save className="h-3.5 w-3.5" /> Save Changes
                 </Button>
               </div>
@@ -178,9 +291,12 @@ export function SettingsPage() {
                 {notifications.emailAlerts && (
                   <Input
                     id="notif-email"
+                    label="Email Address"
+                    type="email"
                     placeholder="alerts@company.com"
                     value={notifications.emailAddress}
                     onChange={e => setNotifications(p => ({ ...p, emailAddress: e.target.value }))}
+                    error={errors.email}
                   />
                 )}
               </div>
@@ -205,47 +321,23 @@ export function SettingsPage() {
                 {notifications.telegramAlerts && (
                   <Input
                     id="notif-telegram"
+                    label="Telegram Chat ID"
                     placeholder="@channel_name or chat ID"
                     value={notifications.telegramChatId}
                     onChange={e => setNotifications(p => ({ ...p, telegramChatId: e.target.value }))}
+                    error={errors.telegram}
                   />
                 )}
               </div>
 
-              {/* Alert Triggers */}
-              <div className="pt-2">
-                <h4 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Alert Triggers</h4>
-                <div className="space-y-3">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={notifications.downAlerts}
-                      onChange={e => setNotifications(p => ({ ...p, downAlerts: e.target.checked }))}
-                      className="mt-0.5 h-4 w-4 accent-danger rounded cursor-pointer"
-                    />
-                    <div>
-                      <p className="text-xs font-medium text-text">Downtime & Degradation alerts</p>
-                      <p className="text-[11px] text-muted">Trigger immediate alert as soon as failure threshold is reached</p>
-                    </div>
-                  </label>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={notifications.recoveryAlerts}
-                      onChange={e => setNotifications(p => ({ ...p, recoveryAlerts: e.target.checked }))}
-                      className="mt-0.5 h-4 w-4 accent-success rounded cursor-pointer"
-                    />
-                    <div>
-                      <p className="text-xs font-medium text-text">Recovery notifications</p>
-                      <p className="text-[11px] text-muted">Notify when a down service returns to operational status</p>
-                    </div>
-                  </label>
-                </div>
-              </div>
 
               <div className="pt-2 border-t border-border flex justify-end">
-                <Button size="sm" onClick={() => handleSave('Notification')}>
-                  <Save className="h-3.5 w-3.5" /> Save Preferences
+                <Button size="sm" disabled={loading.saving || loading.settings} onClick={handleSaveNotifications}>
+                  {loading.saving ? 'Đang lưu...' : (
+                    <>
+                      <Save className="h-3.5 w-3.5" /> Save Preferences
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
@@ -297,7 +389,7 @@ export function SettingsPage() {
               </div>
 
               <div className="pt-2 border-t border-border flex justify-end">
-                <Button size="sm" onClick={() => handleSave('Monitoring')}>
+                <Button size="sm" onClick={() => toast('Monitoring defaults saved successfully.', 'success')}>
                   <Save className="h-3.5 w-3.5" /> Save Defaults
                 </Button>
               </div>

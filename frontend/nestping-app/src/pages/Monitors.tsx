@@ -61,10 +61,14 @@ export function MonitorsPage() {
   // Hàm xử lý thêm monitor (Gọi API xong kéo lại bảng bằng loadData)
   const handleAdd = async (newMonitor: any) => {
     try {
+      if (!user?.id) {
+        toast('Vui lòng đăng nhập để thêm monitor!', 'error');
+        return;
+      }
       await createMonitor({
         name: newMonitor.name,
         url: newMonitor.url,
-        userId: user?.id ?? "1", // Dùng userId của user đang đăng nhập
+        userId: user.id, // Dùng userId của user đang đăng nhập
         checkInterval: Number(newMonitor.checkInterval) || 60,
         status: 'UP',
       });
@@ -101,8 +105,8 @@ export function MonitorsPage() {
       loadData();
       toast(`"${monitor.name}" đã được xóa khỏi hệ thống!`, 'success');
     } catch(error) {
-    console.error('Lỗi khi thêm monitor:', error);
-    toast('Không thể thêm monitor. Vui lòng thử lại!', 'error');
+      console.error('Lỗi khi xóa monitor:', error);
+      toast('Không thể xóa monitor. Vui lòng thử lại!', 'error');
     }
   };
 
@@ -198,10 +202,15 @@ export function MonitorsPage() {
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Delete Monitor"
-        description={`Delete "${deleteTarget?.name}"? This will permanently remove the monitor and all its check history. This action cannot be undone.`}
-        confirmLabel="Delete Monitor"
-        onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
+        description={`Are you sure you want to delete "${deleteTarget?.name ?? 'this monitor'}"? This action cannot be undone.`}
+        confirmLabel="Delete"
         variant="danger"
+        onConfirm={() => {
+          if (deleteTarget) {
+            handleDelete(deleteTarget);
+            setDeleteTarget(null);
+          }
+        }}
       />
     </PageContainer>
   );
