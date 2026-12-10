@@ -28,6 +28,7 @@ services:
     ports:
       - "${BACKEND_PORT}:3001"
     environment:
+      PORT: 3001
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: ${DB_NAME}

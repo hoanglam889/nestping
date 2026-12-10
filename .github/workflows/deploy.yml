@@ -1,0 +1,41 @@
+name: CI/CD NestPing
+
+on:
+  push:
+    branches:
+      - main  # Kích hoạt mỗi khi push code lên nhánh main
+
+jobs:
+  # CHẶNG 1 (CI): Kiểm tra code & build thử trên máy ảo sạch của GitHub
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy source code mới nhất
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cài thư viện và build thử Frontend/Backend
+        run: |
+          cd frontend && npm ci && npm run build
+          cd ../backend && npm ci && npm run build
+
+  # CHẶNG 2 (CD): Chỉ chạy khi Chặng 1 thành công (needs: build-and-test)
+  deploy-to-vps:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH vào VPS và cập nhật Docker Compose
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            cd /www/wwwroot/nestping
+            git pull origin main
+            docker compose -f compose.prod.yaml up -d --build
+            docker image prune -f

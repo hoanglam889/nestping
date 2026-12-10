@@ -4,10 +4,10 @@ import { clearSession, getToken } from './session';
 // Tự động nhận diện domain đang chạy
 const hostname = window.location.hostname;
 
-// Nếu deploy lên duckdns thì trỏ về api của duckdns, còn chạy local thì trỏ về cổng 3000 của backend
+// Nếu deploy lên duckdns thì trỏ về api của duckdns, còn lại trỏ về cổng 3001 của backend trên cùng hostname (VPS đã dùng cổng 3000 cho dịch vụ khác)
 export const BASE_URL = hostname.includes('duckdns.org')
   ? 'https://nestping-api.duckdns.org' // Domain backend khi deploy (thay theo tên của bạn)
-  : `http://${hostname}:3000`;
+  : `http://${hostname}:3001`;
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
