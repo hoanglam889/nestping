@@ -3,9 +3,7 @@ services:
   # FRONTEND
   # =========================
   frontend:
-    build:
-      context: ./frontend/nestping-app
-      dockerfile: Dockerfile
+    image: ghcr.io/hoanglam889/nestping-frontend:latest
     container_name: nestping-app
     ports:
       - "5173:5173"
@@ -17,9 +15,7 @@ services:
   # BACKEND
   # =========================
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    image: ghcr.io/hoanglam889/nestping-backend:latest
     container_name: nestping-backend
     restart: unless-stopped
     ports:

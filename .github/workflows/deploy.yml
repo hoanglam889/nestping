@@ -3,39 +3,58 @@ name: CI/CD NestPing
 on:
   push:
     branches:
-      - main  # Kích hoạt mỗi khi push code lên nhánh main
+      - main  # Kích hoạt tự động mỗi khi push code lên nhánh main
 
 jobs:
-  # CHẶNG 1 (CI): Kiểm tra code & build thử trên máy ảo sạch của GitHub
-  build-and-test:
+  # CHẶNG 1 (CI): Build sẵn Docker Image trên máy ảo mạnh của GitHub và đẩy lên kho GHCR
+  build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read   # Quyền đọc mã nguồn từ repo
+      packages: write  # Quyền đẩy Docker Image lên GitHub Container Registry (ghcr.io)
     steps:
       - name: Lấy source code mới nhất
         uses: actions/checkout@v4
 
-      - name: Cài đặt Node.js 20
-        uses: actions/setup-node@v4
+      - name: Đăng nhập vào kho chứa Image của GitHub (GHCR)
+        uses: docker/login-action@v3
         with:
-          node-version: '20'
+          registry: ghcr.io
+          username: ${{ github.actor }}         # Tự động lấy username GitHub (hoanglam889)
+          password: ${{ secrets.GITHUB_TOKEN }} # Token tạm thời do GitHub Actions tự cấp sẵn
 
-      - name: Cài thư viện và build thử Frontend/Backend
-        run: |
-          cd frontend && npm ci && npm run build
-          cd ../backend && npm ci && npm run build
+      - name: Build và đẩy Backend Image lên GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend                                 # Thư mục chứa Dockerfile của Backend
+          push: true                                         # Build xong tự động đẩy lên kho
+          tags: ghcr.io/hoanglam889/nestping-backend:latest  # Tên định danh của Backend Image
 
-  # CHẶNG 2 (CD): Chỉ chạy khi Chặng 1 thành công (needs: build-and-test)
+      - name: Build và đẩy Frontend Image lên GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend/nestping-app                   # Thư mục chứa Dockerfile của Frontend
+          push: true
+          tags: ghcr.io/hoanglam889/nestping-frontend:latest # Tên định danh của Frontend Image
+          # Nếu lúc build Frontend (Vite) cần biến môi trường, bỏ dấu # ở 2 dòng dưới:
+          # build-args: |
+          #   VITE_API_URL=https://api-cua-ban.com
+
+  # CHẶNG 2 (CD): Chỉ chạy khi Chặng 1 đóng gói xong Image (needs: build-and-push)
   deploy-to-vps:
-    needs: build-and-test
+    needs: build-and-push
     runs-on: ubuntu-latest
     steps:
-      - name: SSH vào VPS và cập nhật Docker Compose
+      - name: SSH vào VPS kéo Image mới và khởi động lại
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true  # Dừng ngay và báo đỏ nếu có bất kỳ lệnh nào bên dưới bị lỗi
           script: |
             cd /www/wwwroot/NestPing
-            git pull origin main
-            docker compose -f compose.prod.yaml up -d --build
-            docker image prune -f
+            git pull origin main                      # Cập nhật file cấu hình mới nhất (compose.prod.yaml...)
+            docker compose -f compose.prod.yaml pull  # Tải 2 Image đã build sẵn từ GHCR về (tốn cực ít RAM)
+            docker compose -f compose.prod.yaml up -d # Khởi động lại container bằng Image mới (không cần --build)
+            docker image prune -f                     # Dọn dẹp các Image cũ dư thừa cho nhẹ ổ cứng VPS
