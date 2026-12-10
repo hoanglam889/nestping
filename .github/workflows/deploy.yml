@@ -35,7 +35,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
-            cd /www/wwwroot/NestPing/compose.prod.yaml
+            cd /www/wwwroot/NestPing
             git pull origin main
             docker compose -f compose.prod.yaml up -d --build
             docker image prune -f
