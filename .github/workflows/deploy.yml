@@ -34,6 +34,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./frontend/nestping-app                   # Thư mục chứa Dockerfile của Frontend
+          target: production
           push: true
           tags: ghcr.io/hoanglam889/nestping-frontend:latest # Tên định danh của Frontend Image
           # Nếu lúc build Frontend (Vite) cần biến môi trường, bỏ dấu # ở 2 dòng dưới:
